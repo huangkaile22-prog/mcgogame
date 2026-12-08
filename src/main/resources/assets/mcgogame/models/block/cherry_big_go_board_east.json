@@ -1,0 +1,8 @@
+{
+  "parent": "mcgogame:block/big_go_board_east_base",
+  "textures": {
+    "particle": "minecraft:block/cherry_planks",
+    "wood": "minecraft:block/cherry_planks",
+    "line": "minecraft:block/black_concrete"
+  }
+}

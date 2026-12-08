@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "P P",
+    " P "
+  ],
+  "key": {
+    "P": "minecraft:mangrove_planks"
+  },
+  "result": {
+    "id": "mcgogame:mangrove_go_bowl"
+  }
+}

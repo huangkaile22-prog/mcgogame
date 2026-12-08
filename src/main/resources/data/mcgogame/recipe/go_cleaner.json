@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:stick",
+    "#minecraft:wool"
+  ],
+  "result": {
+    "id": "mcgogame:go_cleaner",
+    "count": 1
+  }
+}

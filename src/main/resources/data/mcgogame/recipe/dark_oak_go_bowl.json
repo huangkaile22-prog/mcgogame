@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "P P",
+    " P "
+  ],
+  "key": {
+    "P": "minecraft:dark_oak_planks"
+  },
+  "result": {
+    "id": "mcgogame:dark_oak_go_bowl"
+  }
+}

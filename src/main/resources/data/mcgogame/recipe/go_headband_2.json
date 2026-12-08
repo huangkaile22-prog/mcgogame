@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "mcgogame:go_headband_1",
+    "minecraft:string"
+  ],
+  "result": {
+    "id": "mcgogame:go_headband_2",
+    "count": 1
+  }
+}

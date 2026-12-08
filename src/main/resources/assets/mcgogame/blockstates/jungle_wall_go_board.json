@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "mcgogame:block/jungle_wall_go_board",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "mcgogame:block/jungle_wall_go_board",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "mcgogame:block/jungle_wall_go_board",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "mcgogame:block/jungle_wall_go_board",
+      "y": 270
+    }
+  }
+}

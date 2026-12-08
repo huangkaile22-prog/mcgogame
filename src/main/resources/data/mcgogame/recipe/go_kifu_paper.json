@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:paper",
+    "minecraft:ink_sac",
+    "minecraft:string"
+  ],
+  "result": {
+    "id": "mcgogame:go_kifu_paper",
+    "count": 1
+  }
+}

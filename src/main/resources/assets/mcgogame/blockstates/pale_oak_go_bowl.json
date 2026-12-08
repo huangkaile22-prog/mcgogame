@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcgogame:block/pale_oak_go_bowl"
+    },
+    "facing=east": {
+      "model": "mcgogame:block/pale_oak_go_bowl"
+    },
+    "facing=south": {
+      "model": "mcgogame:block/pale_oak_go_bowl"
+    },
+    "facing=west": {
+      "model": "mcgogame:block/pale_oak_go_bowl"
+    }
+  }
+}

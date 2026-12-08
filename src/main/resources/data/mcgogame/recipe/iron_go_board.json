@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "P P"
+  ],
+  "key": {
+    "P": "minecraft:iron_block"
+  },
+  "result": {
+    "id": "mcgogame:iron_go_board",
+    "count": 1
+  }
+}

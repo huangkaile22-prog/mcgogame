@@ -1,0 +1,6 @@
+{
+  "parent": "mcgogame:block/go_turn_bell",
+  "textures": {
+    "lamp": "minecraft:block/black_concrete"
+  }
+}

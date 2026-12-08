@@ -1,0 +1,8 @@
+{
+  "parent": "mcgogame:block/go_bowl_base",
+  "textures": {
+    "particle": "minecraft:block/birch_planks",
+    "wood": "minecraft:block/birch_planks",
+    "rim": "minecraft:block/birch_planks"
+  }
+}

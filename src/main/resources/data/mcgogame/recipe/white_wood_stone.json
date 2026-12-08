@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:oak_planks",
+    "minecraft:white_dye"
+  ],
+  "result": {
+    "id": "mcgogame:white_wood_stone",
+    "count": 16
+  }
+}

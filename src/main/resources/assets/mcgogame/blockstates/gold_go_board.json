@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "mcgogame:block/gold_go_board"
+    }
+  }
+}

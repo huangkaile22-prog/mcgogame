@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "mcgogame:block/diamond_go_board"
+    }
+  }
+}

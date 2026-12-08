@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcgogame:block/bamboo_go_board"
+    },
+    "facing=east": {
+      "model": "mcgogame:block/bamboo_go_board"
+    },
+    "facing=south": {
+      "model": "mcgogame:block/bamboo_go_board"
+    },
+    "facing=west": {
+      "model": "mcgogame:block/bamboo_go_board"
+    }
+  }
+}

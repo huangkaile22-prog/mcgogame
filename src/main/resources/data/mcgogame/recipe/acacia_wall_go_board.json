@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B",
+    "I"
+  ],
+  "key": {
+    "B": "mcgogame:acacia_go_board",
+    "I": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "mcgogame:acacia_wall_go_board",
+    "count": 1
+  }
+}

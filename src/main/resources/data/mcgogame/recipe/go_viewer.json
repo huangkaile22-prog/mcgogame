@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GRG",
+    "ICI"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "R": "minecraft:redstone",
+    "I": "minecraft:copper_ingot",
+    "C": "minecraft:comparator"
+  },
+  "result": {
+    "id": "mcgogame:go_viewer"
+  }
+}

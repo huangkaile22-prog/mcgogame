@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "BBB",
+    " N "
+  ],
+  "key": {
+    "P": "minecraft:paper",
+    "B": "minecraft:bamboo",
+    "N": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "mcgogame:go_folding_fan"
+  }
+}

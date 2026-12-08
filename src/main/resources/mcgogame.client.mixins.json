@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.mcgogame.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["HeldStoneMixin", "AvatarStateMixin", "AvatarRendererMixin", "PlayerModelMixin", "LivingEntityRendererMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

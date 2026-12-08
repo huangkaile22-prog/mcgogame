@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BB",
+    "BB"
+  ],
+  "key": {
+    "B": "mcgogame:mangrove_go_board"
+  },
+  "result": {
+    "id": "mcgogame:mangrove_big_go_board",
+    "count": 1
+  }
+}

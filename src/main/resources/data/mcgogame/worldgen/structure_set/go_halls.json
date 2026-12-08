@@ -1,0 +1,22 @@
+{
+  "structures": [
+    {
+      "structure": "mcgogame:small_go_hall",
+      "weight": 4
+    },
+    {
+      "structure": "mcgogame:large_go_hall",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 21,
+    "separation": 7,
+    "salt": 210993851,
+    "exclusion_zone": {
+      "other_set": "minecraft:villages",
+      "chunk_count": 3
+    }
+  }
+}

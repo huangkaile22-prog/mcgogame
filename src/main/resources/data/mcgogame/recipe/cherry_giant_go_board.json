@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BB",
+    "BB"
+  ],
+  "key": {
+    "B": "mcgogame:cherry_big_go_board"
+  },
+  "result": {
+    "id": "mcgogame:cherry_giant_go_board",
+    "count": 1
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:has_component",
+    "component": "mcgogame:kifu",
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "mcgogame:item/go_kifu_paper_written"
+    },
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "mcgogame:item/go_kifu_paper"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "mcgogame",
+  "version": "${version}",
+  "name": "Minecraft 围棋",
+  "description": "World-space Go boards with Chinese scoring and multiplayer.",
+  "entrypoints": {
+    "main": ["dev.mcgogame.McGo"],
+    "client": ["dev.mcgogame.client.GoClient"]
+  },
+  "mixins": [
+    "mcgogame.mixins.json",
+    { "config": "mcgogame.client.mixins.json", "environment": "client" }
+  ],
+  "depends": {
+    "minecraft": "26.1.2",
+    "java": ">=25",
+    "fabricloader": ">=0.20.1",
+    "fabric-api": ">=0.155.3+26.1.2"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcgogame:block/go_nigiri"
+      }
+    },
+    {
+      "when": {
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "mcgogame:block/go_nigiri_waiting"
+      }
+    }
+  ]
+}

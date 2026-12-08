@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:black_dye"
+  ],
+  "result": {
+    "id": "mcgogame:black_iron_stone",
+    "count": 16
+  }
+}

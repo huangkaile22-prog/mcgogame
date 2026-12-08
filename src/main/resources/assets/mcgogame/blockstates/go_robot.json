@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcgogame:block/go_robot",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "mcgogame:block/go_robot",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mcgogame:block/go_robot",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mcgogame:block/go_robot",
+      "y": 270
+    }
+  }
+}

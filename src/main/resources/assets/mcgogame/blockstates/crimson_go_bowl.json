@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcgogame:block/crimson_go_bowl"
+    },
+    "facing=east": {
+      "model": "mcgogame:block/crimson_go_bowl"
+    },
+    "facing=south": {
+      "model": "mcgogame:block/crimson_go_bowl"
+    },
+    "facing=west": {
+      "model": "mcgogame:block/crimson_go_bowl"
+    }
+  }
+}

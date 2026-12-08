@@ -1,0 +1,365 @@
+package dev.mcgogame;
+
+import java.util.Base64;
+import java.util.List;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+public final class GoGameTests {
+    @GameTest
+    public void koSurvivesSaveAndLoad(GameTestHelper helper) {
+        byte[] stones = new byte[GoGame.POINTS];
+        stones[at(0, 1)] = 1;
+        stones[at(1, 0)] = 3;
+        stones[at(2, 1)] = 5;
+        stones[at(1, 1)] = 6;
+        stones[at(0, 2)] = 2;
+        stones[at(2, 2)] = 4;
+        stones[at(1, 3)] = 2;
+        GoGame game = fixture(stones, GoGame.WHITE);
+
+        GoGame.Move capture = game.play(at(1, 2), (byte) 3, GoGame.BLACK);
+        helper.assertTrue(capture.accepted() && capture.captures().equals(List.of((byte) 6)),
+            "Capturing a white diamond stone must preserve its palette entry");
+        helper.assertTrue(game.play(at(1, 1), (byte) 4, GoGame.WHITE).rejection() == GoGame.Rejection.REPEAT,
+            "Immediate recapture must be rejected even with a different material");
+        GoGame reloaded = new GoGame();
+        reloaded.load(game.boardData(), game.historyData(), game.deadData(), game.turn(), game.phase(),
+            game.passes(), game.confirmed());
+        helper.assertTrue(reloaded.play(at(1, 1), (byte) 2, GoGame.WHITE).rejection() == GoGame.Rejection.REPEAT,
+            "Reconnecting to a saved board must preserve ko");
+        helper.assertTrue(reloaded.play(at(15, 15), (byte) 2, GoGame.WHITE).accepted()
+            && reloaded.play(at(16, 15), (byte) 1, GoGame.BLACK).accepted()
+            && reloaded.play(at(1, 1), (byte) 2, GoGame.WHITE).accepted(),
+            "Recapture after an intervening exchange must be allowed");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void suicideAndMultipleCaptures(GameTestHelper helper) {
+        byte[] stones = new byte[GoGame.POINTS];
+        stones[at(1, 0)] = 2;
+        stones[at(0, 1)] = 4;
+        GoGame game = fixture(stones, GoGame.BLACK);
+        helper.assertTrue(game.play(0, (byte) 1, GoGame.BLACK).rejection() == GoGame.Rejection.SUICIDE,
+            "Playing in an empty corner surrounded by live opponents is suicide");
+        stones[at(2, 0)] = 1;
+        stones[at(1, 1)] = 3;
+        stones[at(0, 2)] = 5;
+        game = fixture(stones, GoGame.BLACK);
+        GoGame.Move move = game.play(0, (byte) 1, GoGame.BLACK);
+        helper.assertTrue(move.accepted() && move.captures().containsAll(List.of((byte) 2, (byte) 4))
+            && move.captures().size() == 2, "Two enemy groups are removed before checking the new group's liberties");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void scoringAndKomi(GameTestHelper helper) {
+        byte[] stones = new byte[GoGame.POINTS];
+        java.util.Arrays.fill(stones, 0, 185, (byte) 1);
+        java.util.Arrays.fill(stones, 185, stones.length, (byte) 2);
+        GoGame game = fixture(stones, GoGame.BLACK);
+        helper.assertTrue(game.pass(1) && game.pass(2) && game.phase() == GoGame.Phase.SCORING,
+            "Two passes must start scoring");
+        helper.assertTrue(game.toggleDead(0, 1) && game.confirm(1) && game.toggleDead(0, 2)
+            && game.confirmed() == 0, "Changing a dead group invalidates previous confirmations");
+        helper.assertTrue(game.resume(2) && game.pass(1) && game.pass(2) && game.confirm(1)
+            && game.confirm(2) && game.phase() == GoGame.Phase.FINISHED, "Both players must confirm final scoring");
+        helper.assertTrue(game.score().blackMarginQuarters() == 3, "185 against 176 is Black +0.75 stones");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void lastPlacedPointSurvivesSaveAndOlderRecords(GameTestHelper helper) {
+        BlockPos position = new BlockPos(1, 1, 1);
+        helper.setBlock(position, BuiltInRegistries.BLOCK.getValue(McGo.id("oak_go_board")));
+        BlockPos worldPosition = helper.absolutePos(position);
+        GoBoard board = (GoBoard) helper.getLevel().getBlockEntity(worldPosition);
+        GoGame game = board.game();
+        int first = at(3, 3), latest = at(4, 3);
+        helper.assertTrue(game.lastPlacedPoint() == -1, "A new board should have no last stone");
+        game.play(first, (byte) GoGame.BLACK, GoGame.BLACK);
+        game.play(latest, (byte) GoGame.WHITE, GoGame.WHITE);
+        game.preview(at(4, 4), (byte) GoGame.BLACK, GoGame.BLACK);
+        game.play(first, (byte) GoGame.BLACK, GoGame.BLACK);
+        game.pass(GoGame.BLACK);
+        game.take(first);
+        helper.assertTrue(game.lastPlacedPoint() == latest,
+            "A preview, rejected move, pass, or pickup of another stone must preserve the marker");
+
+        var registries = helper.getLevel().registryAccess();
+        var saved = board.saveWithoutMetadata(registries);
+        GoBoard reloaded = new GoBoard(worldPosition, board.getBlockState());
+        reloaded.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+            net.minecraft.util.ProblemReporter.DISCARDING, registries, saved));
+        helper.assertTrue(reloaded.game().lastPlacedPoint() == latest, "The game save must preserve the last stone");
+
+        saved.remove("last_placed_point");
+        reloaded.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+            net.minecraft.util.ProblemReporter.DISCARDING, registries, saved));
+        helper.assertTrue(reloaded.game().lastPlacedPoint() == latest,
+            "Existing boards should recover the last stone from their game record");
+        game.take(latest);
+        helper.assertTrue(game.lastPlacedPoint() == -1, "Picking up the marked stone should remove the marker");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void bowlOverflowAndRemoval(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        BlockPos worldPos = helper.absolutePos(pos);
+        helper.setBlock(pos, BuiltInRegistries.BLOCK.getValue(McGo.id("oak_go_bowl")));
+        GoBowl bowl = (GoBowl) helper.getLevel().getBlockEntity(worldPos);
+        for (int i = 0; i < 4; i++) bowl.put(new ItemStack(McGo.stoneItem((byte) 1), 64), (byte) 1);
+        bowl.put(new ItemStack(McGo.stoneItem((byte) 1), 43), (byte) 1);
+        ItemStack remaining = new ItemStack(McGo.stoneItem((byte) 6), 64);
+        helper.assertTrue(bowl.put(remaining, (byte) 6) == 1 && remaining.getCount() == 63 && bowl.size() == 300,
+            "A 299-stone bowl must accept exactly one stone");
+        helper.assertTrue(McGo.stone(bowl.peek(2)) == 6, "Removing a white stone must preserve its material");
+        bowl.removeOne((byte) 6);
+        helper.setBlock(pos, Blocks.AIR);
+        int dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(worldPos).inflate(1))
+            .stream().mapToInt(item -> item.getItem().getCount()).sum();
+        helper.assertTrue(dropped == 299, "Breaking a bowl must release its remaining stones");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void twoSeatsAndOverflowCapture(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos pos = new BlockPos(1, 1, 1);
+        BlockPos worldPos = helper.absolutePos(pos);
+        GoFurniture block = (GoFurniture) BuiltInRegistries.BLOCK.getValue(McGo.id("oak_go_board"));
+        helper.setBlock(pos, block);
+        level.setBlockAndUpdate(worldPos.north().below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(worldPos.south().below(), Blocks.STONE.defaultBlockState());
+        GoBoard board = (GoBoard) level.getBlockEntity(worldPos);
+        var black = helper.makeMockServerPlayerInLevel();
+        var white = helper.makeMockServerPlayerInLevel();
+        black.setPos(Vec3.atBottomCenterOf(worldPos.north()));
+        white.setPos(Vec3.atBottomCenterOf(worldPos.south()));
+        var boardState = level.getBlockState(worldPos);
+        var centerHit = new BlockHitResult(Vec3.atLowerCornerOf(worldPos).add(.5, GoBoard.HEIGHT, .5),
+            Direction.UP, worldPos, false);
+        block.useWithoutItem(boardState, level, worldPos, black, centerHit);
+        block.useWithoutItem(boardState, level, worldPos, white, centerHit);
+        helper.assertTrue(!black.isPassenger() && !white.isPassenger(), "Boards must not seat players");
+
+        byte[] position = new byte[GoGame.POINTS];
+        position[at(0, 0)] = 6;
+        position[at(1, 0)] = 1;
+        board.game().load(Base64.getEncoder().encodeToString(position), List.of(), "", GoGame.BLACK,
+            GoGame.Phase.PLAY, 0, 0);
+        for (int slot = 0; slot < black.getInventory().getNonEquipmentItems().size(); slot++) {
+            black.getInventory().setItem(slot, new ItemStack(Items.DIRT, 64));
+        }
+        black.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(McGo.stoneItem((byte) 1), 64));
+        int target = at(0, 1);
+        Vec3 hit = Vec3.atLowerCornerOf(worldPos).add(GoBoard.x(target), GoBoard.HEIGHT, GoBoard.z(target));
+        block.useItemOn(black.getMainHandItem(), boardState, level, worldPos, black, InteractionHand.MAIN_HAND,
+            new BlockHitResult(hit, Direction.UP, worldPos, false));
+        helper.assertTrue(board.game().at(target) == 1 && board.game().at(0) == 0
+            && black.getMainHandItem().getCount() == 63 && board.game().turn() == GoGame.WHITE,
+            "One accepted move should consume exactly one stone and switch turns");
+        int dropped = level.getEntitiesOfClass(ItemEntity.class, new AABB(worldPos).inflate(3))
+            .stream().filter(item -> McGo.stone(item.getItem()) == 6).mapToInt(item -> item.getItem().getCount()).sum();
+        helper.assertTrue(dropped == 1, "The full inventory must drop the captured white diamond stone");
+
+        var extra = new ItemStack(McGo.stoneItem((byte) 9));
+        block.useItemOn(extra, boardState, level, worldPos, black, InteractionHand.MAIN_HAND, centerHit);
+        helper.assertTrue(board.game().at(180) == 9, "Black can play consecutive moves");
+        block.useWithoutItem(boardState, level, worldPos, white, centerHit);
+        helper.assertTrue(McGo.stone(white.getMainHandItem()) == 9 && board.game().at(180) == 0,
+            "Empty hand must lift the actual stone");
+        var kifu = board.game().kifu();
+        var replay = kifu.start();
+        kifu.moves().forEach(move -> GoKifu.replay(replay, move));
+        helper.assertTrue(replay.at(0) == 0 && replay.at(target) == 1, "Kifu replay must include captures");
+        helper.assertTrue(replay.at(180) == 0, "The recording must replay manual pickups");
+        block.useItemOn(new ItemStack(McGo.CLEANER), boardState, level, worldPos, black, InteractionHand.MAIN_HAND, centerHit);
+        helper.assertTrue(board.game().at(target) == 0, "Brush must clear the board");
+        int cleared = level.getEntitiesOfClass(ItemEntity.class, new AABB(worldPos).inflate(3))
+            .stream().filter(item -> McGo.stone(item.getItem()) == 1).mapToInt(item -> item.getItem().getCount()).sum();
+        helper.assertTrue(cleared == 2, "Clearing must return all remaining stones exactly once");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void areaIncludesLiveStonesAndEnclosedPoints(GameTestHelper helper) {
+        byte[] stones = new byte[GoGame.POINTS];
+        stones[at(1, 0)] = 7;
+        stones[at(1, 2)] = 9;
+        stones[at(0, 1)] = 7;
+        stones[at(2, 1)] = 9;
+        stones[at(17, 17)] = 10;
+        GoGame game = fixture(stones, GoGame.BLACK);
+        GoGame.Territory territory = game.territory(false);
+        GoGame.Score score = territory.score();
+        helper.assertTrue(score.blackStones() == 4 && score.whiteStones() == 1 && score.blackEmpty() == 2
+            && score.whiteEmpty() == 0 && score.unassigned() == 354, "Area includes enclosed territory and shared points");
+        GoGame read = GoReading.from(game, true).position();
+        GoGame.Territory handheld = GoReading.from(game, false).position().territory(false);
+        helper.assertTrue(handheld.score().blackEmpty() == 2 && territory.ownerAt(at(0, 0)) == GoGame.BLACK
+            && territory.ownerAt(at(8, 8)) == 0 && territory.ownerAt(at(17, 17)) == GoGame.WHITE,
+            "The two devices must count the corner and agree on territory ownership");
+        read.markForCounting(at(17, 17));
+        helper.assertTrue(read.score(false).whiteStones() == 0 && read.territory(false).ownerAt(at(17, 17)) == GoGame.BLACK
+            && game.at(at(17, 17)) == 10,
+            "Counting dead stones must leave the actual game untouched");
+        helper.succeed();
+    }
+
+    private static int at(int x, int z) { return x + z * GoGame.SIZE; }
+
+    @GameTest
+    public void openPositionShowsBothSpheresOfInfluence(GameTestHelper helper) {
+        byte[] stones = new byte[GoGame.POINTS];
+        for (int p : new int[] {at(16, 2), at(10, 6), at(9, 8)}) stones[p] = 1;
+        for (int p : new int[] {at(4, 1), at(2, 3), at(4, 6)}) stones[p] = 2;
+        GoGame game = fixture(stones, GoGame.BLACK);
+        var estimate = GoInfluence.estimate(game);
+        helper.assertTrue(game.score(false).unassigned() == 355 && estimate.score().blackEmpty() > 0
+            && estimate.score().whiteEmpty() > 0, "An open board should show both influences without changing exact scoring");
+        helper.assertTrue(estimate.ownerAt(at(2, 2)) == GoGame.WHITE && estimate.ownerAt(at(16, 3)) == GoGame.BLACK
+            && estimate.ownerAt(at(17, 17)) == 0, "Corner influence and distant uncertainty must remain distinct");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void largeKifuTilesJoinAtCenter(GameTestHelper helper) {
+        GoGame game = new GoGame();
+        game.play(at(9, 9), (byte) 1, GoGame.BLACK);
+        game.play(at(2, 2), (byte) 2, GoGame.WHITE);
+        byte center = net.minecraft.world.level.material.MapColor.COLOR_BLACK
+            .getPackedId(net.minecraft.world.level.material.MapColor.Brightness.NORMAL);
+        for (int tile = 1; tile <= 4; tile++) {
+            var quarter = GoKifuMap.quarter(game, tile);
+            helper.assertTrue(quarter.lastPosition().at(at(2, 2)) == (tile == 1 ? 2 : 0),
+                "Each sheet must retain only the selected quarter");
+            int x = tile % 2 == 1 ? 127 : 0;
+            int z = tile <= 2 ? 127 : 0;
+            helper.assertTrue(GoKifuMap.pixels(quarter)[z * 128 + x] == center,
+                "A stone at the center must join across all four sheets");
+            var stack = new ItemStack(McGo.RECORD);
+            GoKifuMap.attach(helper.getLevel(), stack, quarter);
+            var frame = new net.minecraft.world.entity.decoration.ItemFrame(helper.getLevel(), BlockPos.ZERO, Direction.NORTH);
+            var data = helper.getLevel().getMapData(frame.getFramedMapId(stack));
+            helper.assertTrue(data.locked && data.colors[z * 128 + x] == center,
+                "A sheet must use the actual saved map read by an item frame");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void largeBoardUsesOneGameAndOneDrop(GameTestHelper helper) {
+        var world = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos corner = origin.south().east();
+        var item = BuiltInRegistries.ITEM.getValue(McGo.id("oak_big_go_board"));
+        world.setBlockAndUpdate(origin.below(), Blocks.STONE.defaultBlockState());
+        var hit = new BlockHitResult(Vec3.atBottomCenterOf(origin), Direction.UP, origin.below(), false);
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+        var context = new net.minecraft.world.item.context.BlockPlaceContext(player, InteractionHand.MAIN_HAND,
+            player.getMainHandItem(), hit);
+        world.setBlockAndUpdate(corner, Blocks.STONE.defaultBlockState());
+        ((net.minecraft.world.item.BlockItem) item).place(context);
+        helper.assertTrue(world.getBlockState(origin).isAir() && world.getBlockState(corner).is(Blocks.STONE),
+            "A blocked corner must prevent placement without replacing any blocks");
+        world.setBlockAndUpdate(corner, Blocks.AIR.defaultBlockState());
+        ((net.minecraft.world.item.BlockItem) item).place(context);
+        GoBoard board = GoFurniture.boardAt(world, origin);
+        helper.assertTrue(board != null && board.span() == 2 && board == GoFurniture.boardAt(world, corner)
+            && board == GoFurniture.boardAt(world, origin.east()) && board == GoFurniture.boardAt(world, origin.south()),
+            "Each large board quarter must resolve to the same game");
+        for (int point = 0; point < GoGame.POINTS; point++) {
+            Vec3 surface = Vec3.atLowerCornerOf(origin).add(2 * GoBoard.x(point), GoBoard.HEIGHT, 2 * GoBoard.z(point));
+            helper.assertTrue(board.point(surface) == point, "All intersections must use the expanded geometry");
+        }
+        board.game().play(360, (byte) 7, GoGame.BLACK);
+        var brushUser = helper.makeMockServerPlayerInLevel();
+        var large = (GoFurniture) world.getBlockState(corner).getBlock();
+        large.useItemOn(new ItemStack(McGo.CLEANER), world.getBlockState(corner), world, corner,
+            brushUser, InteractionHand.MAIN_HAND, new BlockHitResult(corner.getCenter(), Direction.UP, corner, false));
+        helper.assertTrue(board.game().at(360) == 0, "A brush on a satellite corner must clear the shared board");
+        world.destroyBlock(corner, true);
+        helper.assertTrue(world.getBlockState(origin).isAir() && world.getBlockState(origin.east()).isAir()
+            && world.getBlockState(origin.south()).isAir() && world.getBlockState(corner).isAir(),
+            "Breaking a corner must remove the entire board");
+        var drops = world.getEntitiesOfClass(ItemEntity.class, new AABB(origin).inflate(2));
+        helper.assertTrue(drops.stream().filter(drop -> drop.getItem().is(item)).mapToInt(drop -> drop.getItem().getCount()).sum() == 1
+            && drops.stream().filter(drop -> McGo.stone(drop.getItem()) == 7).mapToInt(drop -> drop.getItem().getCount()).sum() == 1,
+            "Breaking any corner must drop one board item and all remaining stones once");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void giantKifuKeepsNineIndependentTiles(GameTestHelper helper) {
+        GoGame game = new GoGame();
+        for (int tile = 5; tile <= 13; tile++) {
+            int x = 3 + (tile - 5) % 3 * 6;
+            int z = 3 + (tile - 5) / 3 * 6;
+            game.play(at(x, z), (byte) 1, GoGame.BLACK);
+        }
+        for (int tile = 5; tile <= 13; tile++) {
+            var sheet = GoKifuMap.quarter(game, tile);
+            var position = sheet.lastPosition();
+            int x = 3 + (tile - 5) % 3 * 6;
+            int z = 3 + (tile - 5) / 3 * 6;
+            helper.assertTrue(sheet.tile() == tile && position.at(at(x, z)) == 1
+                && position.score(false).blackStones() == 1,
+                "Each giant-board sheet must retain its own portion of the position");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void elderReadsAtariBeforePlayingElsewhere(GameTestHelper helper) {
+        byte[] stones = new byte[GoGame.POINTS];
+        stones[at(4, 3)] = stones[at(3, 4)] = stones[at(5, 4)] = GoGame.WHITE;
+        stones[at(4, 4)] = GoGame.BLACK;
+        GoGame game = fixture(stones, GoGame.WHITE);
+        helper.assertTrue(GoElderAi.choose(game, GoGame.WHITE) == at(4, 5),
+            "The elder must capture the black stone in atari");
+        for (int i = 0; i < stones.length; i++) if (stones[i] != 0) stones[i] = (byte) GoGame.opposite(stones[i]);
+        game = fixture(stones, GoGame.WHITE);
+        helper.assertTrue(GoElderAi.choose(game, GoGame.WHITE) == at(4, 5),
+            "The elder must extend its threatened white stone");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void grandKifuUsesTwentyFiveSlices(GameTestHelper helper) {
+        var game = new GoGame();
+        for (int tile = 0; tile < 25; tile++) {
+            int x = 1 + 4 * (tile % 5);
+            int z = 1 + 4 * (tile / 5);
+            game.play(at(x, z), (byte) GoGame.WHITE, GoGame.WHITE);
+        }
+        for (int tile = 0; tile < 25; tile++) {
+            var sheet = GoKifuMap.quarter(game, GoKifuMap.firstTile(5) + tile);
+            int x = 1 + 4 * (tile % 5);
+            int z = 1 + 4 * (tile / 5);
+            helper.assertTrue(sheet.lastPosition().at(at(x, z)) == GoGame.WHITE
+                && GoKifuMap.pixels(sheet).length == 128 * 128, "Each grand slice must contain its own intersection");
+        }
+        helper.succeed();
+    }
+
+    private static GoGame fixture(byte[] stones, int turn) {
+        GoGame game = new GoGame();
+        game.load(Base64.getEncoder().encodeToString(stones), List.of(), "", turn, GoGame.Phase.PLAY, 0, 0);
+        return game;
+    }
+}

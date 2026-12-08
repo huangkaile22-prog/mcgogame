@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "P P",
+    " P "
+  ],
+  "key": {
+    "P": "minecraft:birch_planks"
+  },
+  "result": {
+    "id": "mcgogame:birch_go_bowl"
+  }
+}

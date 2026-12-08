@@ -1,0 +1,79 @@
+{
+  "variants": {
+    "part=0": {
+      "model": "mcgogame:block/gold_grand_go_board_0"
+    },
+    "part=1": {
+      "model": "mcgogame:block/gold_grand_go_board_1"
+    },
+    "part=2": {
+      "model": "mcgogame:block/gold_grand_go_board_2"
+    },
+    "part=3": {
+      "model": "mcgogame:block/gold_grand_go_board_3"
+    },
+    "part=4": {
+      "model": "mcgogame:block/gold_grand_go_board_4"
+    },
+    "part=5": {
+      "model": "mcgogame:block/gold_grand_go_board_5"
+    },
+    "part=6": {
+      "model": "mcgogame:block/gold_grand_go_board_6"
+    },
+    "part=7": {
+      "model": "mcgogame:block/gold_grand_go_board_7"
+    },
+    "part=8": {
+      "model": "mcgogame:block/gold_grand_go_board_8"
+    },
+    "part=9": {
+      "model": "mcgogame:block/gold_grand_go_board_9"
+    },
+    "part=10": {
+      "model": "mcgogame:block/gold_grand_go_board_10"
+    },
+    "part=11": {
+      "model": "mcgogame:block/gold_grand_go_board_11"
+    },
+    "part=12": {
+      "model": "mcgogame:block/gold_grand_go_board_12"
+    },
+    "part=13": {
+      "model": "mcgogame:block/gold_grand_go_board_13"
+    },
+    "part=14": {
+      "model": "mcgogame:block/gold_grand_go_board_14"
+    },
+    "part=15": {
+      "model": "mcgogame:block/gold_grand_go_board_15"
+    },
+    "part=16": {
+      "model": "mcgogame:block/gold_grand_go_board_16"
+    },
+    "part=17": {
+      "model": "mcgogame:block/gold_grand_go_board_17"
+    },
+    "part=18": {
+      "model": "mcgogame:block/gold_grand_go_board_18"
+    },
+    "part=19": {
+      "model": "mcgogame:block/gold_grand_go_board_19"
+    },
+    "part=20": {
+      "model": "mcgogame:block/gold_grand_go_board_20"
+    },
+    "part=21": {
+      "model": "mcgogame:block/gold_grand_go_board_21"
+    },
+    "part=22": {
+      "model": "mcgogame:block/gold_grand_go_board_22"
+    },
+    "part=23": {
+      "model": "mcgogame:block/gold_grand_go_board_23"
+    },
+    "part=24": {
+      "model": "mcgogame:block/gold_grand_go_board_24"
+    }
+  }
+}

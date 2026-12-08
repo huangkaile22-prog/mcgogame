@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:copper_ingot",
+    "minecraft:book"
+  ],
+  "result": {
+    "id": "mcgogame:go_recorder",
+    "count": 1
+  }
+}

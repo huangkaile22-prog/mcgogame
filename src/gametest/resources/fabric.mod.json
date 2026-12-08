@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "mcgogame_test",
+  "version": "0.1.0",
+  "entrypoints": {
+    "fabric-gametest": ["dev.mcgogame.GoGameTests"],
+    "fabric-client-gametest": ["dev.mcgogame.GoClientTest", "dev.mcgogame.GoWorldgenClientTest"]
+  },
+  "depends": {
+    "mcgogame": "*"
+  }
+}

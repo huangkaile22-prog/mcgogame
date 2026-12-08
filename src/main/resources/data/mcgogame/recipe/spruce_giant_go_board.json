@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BB",
+    "BB"
+  ],
+  "key": {
+    "B": "mcgogame:spruce_big_go_board"
+  },
+  "result": {
+    "id": "mcgogame:spruce_giant_go_board",
+    "count": 1
+  }
+}

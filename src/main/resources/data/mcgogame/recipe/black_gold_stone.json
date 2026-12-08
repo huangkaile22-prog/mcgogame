@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:gold_ingot",
+    "minecraft:black_dye"
+  ],
+  "result": {
+    "id": "mcgogame:black_gold_stone",
+    "count": 16
+  }
+}

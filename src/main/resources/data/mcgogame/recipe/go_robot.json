@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " O ",
+    "ICI",
+    "IRI"
+  ],
+  "key": {
+    "O": "minecraft:observer",
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:comparator",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "mcgogame:go_robot",
+    "count": 1
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:diamond",
+    "minecraft:black_dye"
+  ],
+  "result": {
+    "id": "mcgogame:black_diamond_stone",
+    "count": 24
+  }
+}

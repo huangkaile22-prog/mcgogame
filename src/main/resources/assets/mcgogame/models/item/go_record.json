@@ -1,0 +1,294 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/sandstone_top",
+    "edge": "minecraft:block/birch_planks",
+    "paper": "minecraft:block/white_terracotta",
+    "cream": "minecraft:block/sandstone_top",
+    "fold": "minecraft:block/white_concrete",
+    "ink": "minecraft:block/brown_terracotta",
+    "black": "minecraft:block/black_concrete",
+    "white": "minecraft:block/calcite",
+    "seal": "minecraft:block/red_terracotta"
+  },
+  "elements": [
+    {
+      "from": [
+        2.2,
+        7.05,
+        1
+      ],
+      "to": [
+        13.8,
+        7.32,
+        15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#edge"
+        },
+        "up": {
+          "texture": "#edge"
+        },
+        "north": {
+          "texture": "#edge"
+        },
+        "south": {
+          "texture": "#edge"
+        },
+        "east": {
+          "texture": "#edge"
+        },
+        "west": {
+          "texture": "#edge"
+        }
+      }
+    },
+    {
+      "from": [
+        2.3,
+        7.32,
+        1
+      ],
+      "to": [
+        13.7,
+        7.56,
+        14.9
+      ],
+      "faces": {
+        "down": {
+          "texture": "#paper"
+        },
+        "up": {
+          "texture": "#paper"
+        },
+        "north": {
+          "texture": "#paper"
+        },
+        "south": {
+          "texture": "#paper"
+        },
+        "east": {
+          "texture": "#paper"
+        },
+        "west": {
+          "texture": "#paper"
+        }
+      }
+    },
+    {
+      "from": [
+        2.3,
+        7.56,
+        1
+      ],
+      "to": [
+        13.7,
+        7.67,
+        14.9
+      ],
+      "faces": {
+        "down": {
+          "texture": "#cream"
+        },
+        "up": {
+          "texture": "#cream"
+        },
+        "north": {
+          "texture": "#cream"
+        },
+        "south": {
+          "texture": "#cream"
+        },
+        "east": {
+          "texture": "#cream"
+        },
+        "west": {
+          "texture": "#cream"
+        }
+      }
+    },
+    {
+      "from": [
+        2.9,
+        7.67,
+        1.45
+      ],
+      "to": [
+        6,
+        7.7,
+        2.2
+      ],
+      "faces": {
+        "up": {
+          "texture": "#fold"
+        }
+      }
+    },
+    {
+      "from": [
+        11.65,
+        7.67,
+        12.65
+      ],
+      "to": [
+        13.7,
+        7.96,
+        14.9
+      ],
+      "faces": {
+        "down": {
+          "texture": "#fold"
+        },
+        "up": {
+          "texture": "#fold"
+        },
+        "north": {
+          "texture": "#fold"
+        },
+        "south": {
+          "texture": "#fold"
+        },
+        "east": {
+          "texture": "#fold"
+        },
+        "west": {
+          "texture": "#fold"
+        }
+      }
+    },
+    {
+      "from": [
+        2.3,
+        7.67,
+        7.93
+      ],
+      "to": [
+        13.7,
+        7.68,
+        8.05
+      ],
+      "faces": {
+        "up": {
+          "texture": "#paper"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        -30,
+        0
+      ],
+      "translation": [
+        0,
+        1,
+        0
+      ],
+      "scale": [
+        0.9,
+        0.9,
+        0.9
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        12,
+        -39,
+        0
+      ],
+      "translation": [
+        2,
+        2,
+        0
+      ],
+      "scale": [
+        0.74,
+        0.74,
+        0.74
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        12,
+        39,
+        0
+      ],
+      "translation": [
+        2,
+        2,
+        0
+      ],
+      "scale": [
+        0.74,
+        0.74,
+        0.74
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        66,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2.2,
+        0
+      ],
+      "scale": [
+        0.56,
+        0.56,
+        0.56
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        66,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2.2,
+        0
+      ],
+      "scale": [
+        0.56,
+        0.56,
+        0.56
+      ]
+    },
+    "ground": {
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.54,
+        0.54,
+        0.54
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    }
+  }
+}
