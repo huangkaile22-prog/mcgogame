@@ -1,0 +1,7 @@
+.gradle/
+.idea/
+.toolchain/
+build/
+run/
+/gtp_logs/
+*.iml
