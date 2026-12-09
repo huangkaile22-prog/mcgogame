@@ -97,7 +97,7 @@ public final class GoPlayerPlacement {
         target = new Vec3(Math.clamp(target.x, -.42, .42), Math.clamp(target.y, -.40, .24), -handDepth);
         Vec3 normal = transform(inverse, normal(board.face())).multiply(1, 1, 0);
         Vec3 grip = grip(normal, rest, target, age);
-        GoGeometry.renderHand(pose, queue, player, right, grip, (float) ease((age - GoBoard.RELEASE_TICK) / 2), light);
+        GoGeometry.renderHand(pose, queue, right, grip, (float) ease((age - GoBoard.RELEASE_TICK) / 2));
         if (age < GoBoard.RELEASE_TICK) {
             GoGeometry.drawHeldStone(pose, queue, player, new ItemStack(McGo.stoneItem(move.action().stone())),
                 grip, GoGeometry.HELD_STONE_SCALE, light);

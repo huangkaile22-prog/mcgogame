@@ -85,7 +85,7 @@ public final class GoGeometry {
             grip = target.lerp(rest, progress).add(lift.scale(Math.sin(Math.PI * progress)));
         }
         float opening = age < GRASP_TICK ? (float) (1 - ease((age - 7) / 2)) : 0;
-        renderHand(pose, queue, player, right, grip, opening, light);
+        renderHand(pose, queue, right, grip, opening);
         boolean grasped = age >= GRASP_TICK;
         float scale = grasped ? net.minecraft.util.Mth.lerp((float) ease((age - GRASP_TICK) / (PICKUP_TICKS - GRASP_TICK)),
             pickup.scale(), HELD_STONE_SCALE) : pickup.scale();
@@ -160,30 +160,28 @@ public final class GoGeometry {
     public static void held(PoseStack pose, SubmitNodeCollector queue, AbstractClientPlayer player,
                             ItemStack stack, boolean right, int light) {
         Vec3 grip = restGrip(right);
-        renderHand(pose, queue, player, right, grip, 0, light);
+        renderHand(pose, queue, right, grip, 0);
         drawHeldStone(pose, queue, player, stack, grip, HELD_STONE_SCALE, light);
     }
 
-    static void renderHand(PoseStack pose, SubmitNodeCollector queue, AbstractClientPlayer player,
-                                   boolean right, Vec3 grip, float opening, int light) {
+    static void renderHand(PoseStack pose, SubmitNodeCollector queue,
+                                   boolean right, Vec3 grip, float opening) {
         double side = right ? 1 : -1;
-        SkinSample palm = handSample(right);
-        int handLight = Math.max(light & 0xf00000, 0x900000) | Math.max(light & 0xf0, 0x60);
         Vec3 wrist = grip.add(side * .085, -.059, .075);
         Vec3 shoulder = new Vec3(side * .52, -.54, -.38);
         Vec3 elbow = shoulder.lerp(wrist, .48).add(side * .025, -.035, 0);
-        var layer = RenderTypes.entityTranslucent(player.getSkin().body().texturePath());
+        var layer = RenderTypes.entityTranslucent(McGo.id("textures/display/pixel.png"));
         queue.submitCustomGeometry(pose, layer, (view, vertices) -> {
-            armPart(view, vertices, shoulder, elbow, .077, .059, palm, handLight);
-            armPart(view, vertices, elbow, wrist, .064, .052, palm, handLight);
+            armPart(view, vertices, shoulder, elbow, .077, .059);
+            armPart(view, vertices, elbow, wrist, .064, .052);
             armPart(view, vertices, grip.add(side * .029, -.011, .015), grip.add(side * .09, -.069, .075),
-                .054, .033, palm, handLight);
+                .054, .033);
             float release = Math.clamp(opening, 0, 1);
-            fingerPart(view, vertices, grip.add(side * .042, .007, .014), side, -.13 - release * .18, .047, palm, handLight);
-            fingerPart(view, vertices, grip.add(side * .041, -.018, .020), side, .10 + release * .18, .044, palm, handLight);
-            fingerPart(view, vertices, grip.add(side * .051, -.022, .030), side, .44, .031, palm, handLight);
-            fingerPart(view, vertices, grip.add(side * .054, -.029, .036), side, .56, .026, palm, handLight);
-            fingerPart(view, vertices, grip.add(side * .055, -.044, .018), side, -.48, .030, palm, handLight);
+            fingerPart(view, vertices, grip.add(side * .042, .007, .014), side, -.13 - release * .18, .047);
+            fingerPart(view, vertices, grip.add(side * .041, -.018, .020), side, .10 + release * .18, .044);
+            fingerPart(view, vertices, grip.add(side * .051, -.022, .030), side, .44, .031);
+            fingerPart(view, vertices, grip.add(side * .054, -.029, .036), side, .56, .026);
+            fingerPart(view, vertices, grip.add(side * .055, -.044, .018), side, -.48, .030);
         });
     }
 
@@ -192,15 +190,15 @@ public final class GoGeometry {
     }
 
     private static void fingerPart(PoseStack.Pose pose, VertexConsumer vertices, Vec3 start, double side,
-                                   double pitch, double length, SkinSample sample, int light) {
+                                   double pitch, double length) {
         Vec3 joint = start.add(-side * Math.cos(pitch) * length * .55, -Math.sin(pitch) * length * .55, 0);
         Vec3 end = joint.add(-side * Math.cos(pitch + .16) * length * .45, -Math.sin(pitch + .16) * length * .45, -.004);
-        armPart(pose, vertices, start, joint, .011, .012, sample, light);
-        armPart(pose, vertices, joint, end, .010, .011, sample, light);
+        armPart(pose, vertices, start, joint, .011, .012);
+        armPart(pose, vertices, joint, end, .010, .011);
     }
 
     private static void armPart(PoseStack.Pose pose, VertexConsumer vertices, Vec3 from, Vec3 to, double width,
-                                double depth, SkinSample skin, int light) {
+                                double depth) {
         // Build the hand in camera space without a scale or an axis rotation near the projection plane.
         Vec3 forward = to.subtract(from).normalize();
         Vec3 across = forward.cross(new Vec3(0, 0, 1)).normalize().scale(width * .5);
@@ -213,12 +211,13 @@ public final class GoGeometry {
         for (int[] face : FACES) {
             Vec3 normal = corners[face[1]].subtract(corners[face[0]])
                 .cross(corners[face[2]].subtract(corners[face[0]])).normalize();
+            int tint = normal.y > .45 ? 0xffb88360 : normal.y < -.45 ? 0xff87583e : 0xffa47151;
             for (int i = 0; i < face.length; i++) {
                 Vec3 point = corners[face[i]];
-                float u = skin.u() + (i < 2 ? -.019f : .019f);
-                float v = skin.v() + (i == 0 || i == 3 ? -.017f : .008f);
-                vertices.addVertex(pose, (float) point.x, (float) point.y, (float) point.z).setColor(0xffffffff)
-                    .setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                float u = 0.5f + (i < 2 ? -.019f : .019f);
+                float v = 0.5f + (i == 0 || i == 3 ? -.017f : .008f);
+                vertices.addVertex(pose, (float) point.x, (float) point.y, (float) point.z).setColor(tint)
+                    .setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xf000f0)
                     .setNormal(pose, (float) normal.x, (float) normal.y, (float) normal.z);
             }
         }
