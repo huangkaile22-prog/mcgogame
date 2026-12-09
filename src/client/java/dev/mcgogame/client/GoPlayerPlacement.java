@@ -91,21 +91,17 @@ public final class GoPlayerPlacement {
         Vec3 target = transform(inverse, origin.subtract(camera.position()));
         double depth = -target.z;
         if (depth < .08) return false;
-        // Project the intersection onto the hand layer so a close board cannot pull the mesh into the camera.
-        target = target.scale(.48 / depth);
-        target = new Vec3(Math.clamp(target.x, -.39, .39), Math.clamp(target.y, -.30, .20), -.48);
+        double reach = ease((target.length() - .55) / 2.6);
+        double handDepth = .44 + reach * .27;
+        target = target.scale(handDepth / depth);
+        target = new Vec3(Math.clamp(target.x, -.42, .42), Math.clamp(target.y, -.40, .24), -handDepth);
         Vec3 normal = transform(inverse, normal(board.face())).multiply(1, 1, 0);
         Vec3 grip = grip(normal, rest, target, age);
-        // Move the held hand as one rigid pose instead of stretching an arm toward the board.
-        pose.pushPose();
-        Vec3 shift = grip.subtract(rest);
-        pose.translate(shift.x, shift.y, shift.z);
-        GoGeometry.renderHand(pose, queue, player, right, rest, (float) ease((age - GoBoard.RELEASE_TICK) / 2), light);
+        GoGeometry.renderHand(pose, queue, player, right, grip, (float) ease((age - GoBoard.RELEASE_TICK) / 2), light);
         if (age < GoBoard.RELEASE_TICK) {
             GoGeometry.drawHeldStone(pose, queue, player, new ItemStack(McGo.stoneItem(move.action().stone())),
-                rest, GoGeometry.HELD_STONE_SCALE, light);
+                grip, GoGeometry.HELD_STONE_SCALE, light);
         }
-        pose.popPose();
         return true;
     }
 

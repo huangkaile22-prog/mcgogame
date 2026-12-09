@@ -2,7 +2,7 @@
 
 - [项目代码与逻辑手册](docs/PROJECT_GUIDE.md) 包含代码入口、交互链路、存档格式、网络消息、资源分布与验证方法。
 - [README](README.md) 面向游戏玩家，记录安装、玩法和合成。
-- 当前源码版本为 `0.5.11`，版本和依赖以 [gradle.properties](gradle.properties) 为准。面向 Minecraft Java 26.1.2，使用 Java 25、Fabric Loader 0.20.1、Fabric API 0.155.3+26.1.2、Fabric Loom 1.15.5。
+- 当前源码版本为 `0.5.12`，版本和依赖以 [gradle.properties](gradle.properties) 为准。面向 Minecraft Java 26.1.2，使用 Java 25、Fabric Loader 0.20.1、Fabric API 0.155.3+26.1.2、Fabric Loom 1.15.5。
 
 ## 接手时先找这里
 

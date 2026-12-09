@@ -168,18 +168,22 @@ public final class GoGeometry {
                                    boolean right, Vec3 grip, float opening, int light) {
         double side = right ? 1 : -1;
         SkinSample palm = handSample(right);
+        int handLight = Math.max(light & 0xf00000, 0x900000) | Math.max(light & 0xf0, 0x60);
+        Vec3 wrist = grip.add(side * .085, -.059, .075);
+        Vec3 shoulder = new Vec3(side * .52, -.54, -.38);
+        Vec3 elbow = shoulder.lerp(wrist, .48).add(side * .025, -.035, 0);
         var layer = RenderTypes.entityTranslucent(player.getSkin().body().texturePath());
         queue.submitCustomGeometry(pose, layer, (view, vertices) -> {
-            armPart(view, vertices, grip.add(side * .085, -.059, .075), grip.add(side * .32, -.34, .04),
-                .061, .050, palm, light);
+            armPart(view, vertices, shoulder, elbow, .077, .059, palm, handLight);
+            armPart(view, vertices, elbow, wrist, .064, .052, palm, handLight);
             armPart(view, vertices, grip.add(side * .029, -.011, .015), grip.add(side * .09, -.069, .075),
-                .054, .033, palm, light);
+                .054, .033, palm, handLight);
             float release = Math.clamp(opening, 0, 1);
-            fingerPart(view, vertices, grip.add(side * .042, .007, .014), side, -.13 - release * .18, .047, palm, light);
-            fingerPart(view, vertices, grip.add(side * .041, -.018, .020), side, .10 + release * .18, .044, palm, light);
-            fingerPart(view, vertices, grip.add(side * .051, -.022, .030), side, .44, .031, palm, light);
-            fingerPart(view, vertices, grip.add(side * .054, -.029, .036), side, .56, .026, palm, light);
-            fingerPart(view, vertices, grip.add(side * .055, -.044, .018), side, -.48, .030, palm, light);
+            fingerPart(view, vertices, grip.add(side * .042, .007, .014), side, -.13 - release * .18, .047, palm, handLight);
+            fingerPart(view, vertices, grip.add(side * .041, -.018, .020), side, .10 + release * .18, .044, palm, handLight);
+            fingerPart(view, vertices, grip.add(side * .051, -.022, .030), side, .44, .031, palm, handLight);
+            fingerPart(view, vertices, grip.add(side * .054, -.029, .036), side, .56, .026, palm, handLight);
+            fingerPart(view, vertices, grip.add(side * .055, -.044, .018), side, -.48, .030, palm, handLight);
         });
     }
 
@@ -211,8 +215,8 @@ public final class GoGeometry {
                 .cross(corners[face[2]].subtract(corners[face[0]])).normalize();
             for (int i = 0; i < face.length; i++) {
                 Vec3 point = corners[face[i]];
-                float u = skin.u() + (i < 2 ? -.004f : .004f);
-                float v = skin.v() + (i == 0 || i == 3 ? -.004f : .004f);
+                float u = skin.u() + (i < 2 ? -.019f : .019f);
+                float v = skin.v() + (i == 0 || i == 3 ? -.017f : .008f);
                 vertices.addVertex(pose, (float) point.x, (float) point.y, (float) point.z).setColor(0xffffffff)
                     .setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                     .setNormal(pose, (float) normal.x, (float) normal.y, (float) normal.z);
