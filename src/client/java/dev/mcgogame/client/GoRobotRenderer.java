@@ -27,7 +27,7 @@ final class GoRobotRenderer implements BlockEntityRenderer<GoRobot, GoRobotRende
 
     static final class State extends BlockEntityRenderState {
         Vec3 grip, side;
-        float jaw, stoneWidth, stoneHeight;
+        float jaw, stoneScale;
         final ItemStackRenderState stone = new ItemStackRenderState();
         boolean carrying;
     }
@@ -62,8 +62,7 @@ final class GoRobotRenderer implements BlockEntityRenderer<GoRobot, GoRobotRende
                 state.jaw = state.carrying ? .018f : .042f;
                 if (state.carrying) {
                     var board = GoFurniture.boardAt(robot.getLevel(), BlockPos.containing(robot.target()));
-                    state.stoneHeight = board == null ? GoStoneBoard.STONE_SCALE : board.stoneScale();
-                    state.stoneWidth = board == null ? state.stoneHeight : state.stoneHeight * board.span();
+                    state.stoneScale = board == null ? GoStoneBoard.STONE_SCALE : board.stoneScale();
                     items.updateForTopItem(state.stone, new ItemStack(McGo.stoneItem((byte) robot.animationColor())),
                         ItemDisplayContext.NONE, robot.getLevel(), null, 0);
                 }
@@ -94,7 +93,7 @@ final class GoRobotRenderer implements BlockEntityRenderer<GoRobot, GoRobotRende
         if (state.carrying) {
             pose.pushPose();
             pose.translate(state.grip.x, state.grip.y + .01, state.grip.z);
-            pose.scale(state.stoneWidth, state.stoneHeight, state.stoneWidth);
+            pose.scale(state.stoneScale, state.stoneScale, state.stoneScale);
             state.stone.submit(pose, queue, light, OverlayTexture.NO_OVERLAY, 0);
             pose.popPose();
         }

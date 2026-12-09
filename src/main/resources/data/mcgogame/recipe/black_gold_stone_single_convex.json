@@ -1,8 +1,11 @@
 {
-  "type": "minecraft:stonecutting",
-  "ingredient": "mcgogame:black_gold_stone",
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:gold_ingot",
+    "minecraft:black_dye"
+  ],
   "result": {
     "id": "mcgogame:black_gold_stone_single_convex",
-    "count": 1
+    "count": 16
   }
 }

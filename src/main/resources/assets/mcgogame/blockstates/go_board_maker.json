@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "mcgogame:block/go_board_maker"
+    }
+  }
+}

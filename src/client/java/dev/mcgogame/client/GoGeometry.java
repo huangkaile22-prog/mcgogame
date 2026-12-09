@@ -37,6 +37,11 @@ public final class GoGeometry {
 
     private GoGeometry() {}
 
+    static void cancelPickup() {
+        pickup = null;
+        pickupLevel = null;
+    }
+
     static void startPickup(GoPickup action) {
         pickupLevel = Minecraft.getInstance().level;
         if (pickupLevel == null) return;
@@ -149,14 +154,14 @@ public final class GoGeometry {
         drawHeldStone(pose, queue, player, stack, grip, .052f, light);
     }
 
-    private static void renderHand(PoseStack pose, SubmitNodeCollector queue, AbstractClientPlayer player,
+    static void renderHand(PoseStack pose, SubmitNodeCollector queue, AbstractClientPlayer player,
                                    boolean right, Vec3 grip, float opening, int light) {
         Vec3 shoulder = new Vec3(right ? .27 : -.27, -.29, -.04);
         hand(pose, queue, new GoBoardRenderer.Hand(shoulder, grip, player.getSkin().body().texturePath(),
             (byte) 0, opening, right), light);
     }
 
-    private static void drawHeldStone(PoseStack pose, SubmitNodeCollector queue, AbstractClientPlayer player,
+    static void drawHeldStone(PoseStack pose, SubmitNodeCollector queue, AbstractClientPlayer player,
                                       ItemStack stack, Vec3 center, float scale, int light) {
         var state = new ItemStackRenderState();
         Minecraft.getInstance().getItemModelResolver().updateForTopItem(state, stack,

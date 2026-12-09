@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "ICI",
+    "SSS"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:crafting_table",
+    "S": "minecraft:smooth_stone_slab"
+  },
+  "result": {
+    "id": "mcgogame:go_board_maker",
+    "count": 1
+  }
+}

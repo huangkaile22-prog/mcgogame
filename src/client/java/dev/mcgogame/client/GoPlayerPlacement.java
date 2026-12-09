@@ -14,6 +14,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.InteractionHand;
 import org.joml.Vector3f;
+import org.joml.Quaternionf;
+import net.minecraft.util.Mth;
+import net.minecraft.core.Direction;
+import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -45,6 +49,7 @@ public final class GoPlayerPlacement {
         if (level != null && action.point() >= 0 && action.point() < GoGame.POINTS
             && action.stone() > 0 && action.stone() < GoGame.PALETTE_SIZE) {
             ACTIVE.put(action.playerId(), new Active(action, level.getGameTime()));
+            if (!action.pickup() && client.player != null && client.player.getId() == action.playerId()) GoGeometry.cancelPickup();
         }
     }
 
@@ -71,29 +76,59 @@ public final class GoPlayerPlacement {
         }
     }
 
-    static GoBoardRenderer.Hand firstPerson(GoStoneBoard board, float partialTick) {
-        var client = Minecraft.getInstance();
-        if (client.player == null || level != board.getLevel() || !client.options.getCameraType().isFirstPerson()) return null;
-        Active move = ACTIVE.get(client.player.getId());
-        if (move == null || move.action().pickup() || !matches(move, board)) return null;
+    public static boolean renderFirstPerson(PoseStack pose, SubmitNodeCollector queue, AbstractClientPlayer player,
+                                            InteractionHand hand, float partialTick, int light) {
+        if (!placing(player, hand)) return false;
+        Active move = ACTIVE.get(player.getId());
+        if (!(level.getBlockEntity(move.action().board()) instanceof GoStoneBoard board)) return false;
         double age = level.getGameTime() + partialTick - move.started();
-        if (age < 0 || age >= GoBoard.ANIMATION_TICKS) return null;
-        var camera = client.gameRenderer.getMainCamera();
-        var origin = Vec3.atLowerCornerOf(board.getBlockPos());
-        boolean right = (client.player.getMainArm() == HumanoidArm.RIGHT) == move.action().mainHand();
-        float side = right ? 1 : -1;
-        Vec3 eye = camera.position().subtract(origin);
-        Vec3 shoulder = eye.add(new Vec3(camera.rotation().transform(new Vector3f(side * .26f, -.29f, -.03f))));
-        Vec3 rest = eye.add(new Vec3(camera.rotation().transform(new Vector3f(side * .18f, -.15f, -.42f))));
-        Vec3 target = board.surface(move.action().point(), GoBoard.HEIGHT + .009).subtract(origin);
-        Vec3 grip = grip(board, rest, target, age);
-        byte stone = age < GoBoard.RELEASE_TICK ? move.action().stone() : 0;
-        return new GoBoardRenderer.Hand(shoulder, grip, client.player.getSkin().body().texturePath(), stone,
-            (float) ease((age - GoBoard.RELEASE_TICK) / 2), right);
+        if (age < 0 || age >= GoBoard.ANIMATION_TICKS) return false;
+        var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        var inverse = new Quaternionf(camera.rotation()).conjugate();
+        boolean right = (player.getMainArm() == HumanoidArm.RIGHT) == move.action().mainHand();
+        Vec3 rest = new Vec3(right ? .18 : -.18, -.15, -.42);
+        Vec3 origin = board.surface(move.action().point(), GoBoard.HEIGHT);
+        Vec3 normal = transform(inverse, normal(board.face()));
+        Vec3 target = transform(inverse, origin.subtract(camera.position())).add(normal.scale(.016));
+        Vec3 grip = grip(normal, rest, target, age);
+        GoGeometry.renderHand(pose, queue, player, right, grip, (float) ease((age - GoBoard.RELEASE_TICK) / 2), light);
+        if (age < GoBoard.RELEASE_TICK) {
+            float scale = heldScale(board, age);
+            Vec3 center = grip.add(normal.scale(GoStoneBoard.STONE_MODEL_OFFSET * scale - .016));
+            var item = new ItemStackRenderState();
+            Minecraft.getInstance().getItemModelResolver().updateForTopItem(item, new ItemStack(McGo.stoneItem(move.action().stone())),
+                ItemDisplayContext.NONE, level, player, 0);
+            pose.pushPose();
+            pose.translate(center.x, center.y, center.z);
+            pose.mulPose(inverse);
+            orient(pose, board.face());
+            pose.scale(scale, scale, scale);
+            item.submit(pose, queue, light, OverlayTexture.NO_OVERLAY, 0);
+            pose.popPose();
+        }
+        return true;
+    }
+
+    private static Vec3 transform(Quaternionf rotation, Vec3 vector) {
+        return new Vec3(rotation.transform(new Vector3f((float) vector.x, (float) vector.y, (float) vector.z)));
+    }
+
+    private static Vec3 normal(Direction face) {
+        return new Vec3(face.getStepX(), face.getStepY(), face.getStepZ());
+    }
+
+    private static void orient(PoseStack pose, Direction face) {
+        if (face == Direction.UP) return;
+        pose.mulPose(Axis.YP.rotationDegrees(-face.toYRot()));
+        pose.mulPose(Axis.XP.rotationDegrees(90));
+    }
+
+    private static float heldScale(GoStoneBoard board, double placingAge) {
+        return Mth.lerp((float) ease((placingAge - 4) / (GoBoard.RELEASE_TICK - 4)), .052f, board.stoneScale());
     }
 
     public record Pose(GoBoardRenderer.Hand hand, ItemStackRenderState stone, Vec3 stonePosition,
-                       float width, float height, boolean slim) {
+                       float scale, Direction face, boolean slim) {
         public boolean right() { return hand.right(); }
 
         public void submit(PoseStack matrices, SubmitNodeCollector queue, int light) {
@@ -101,7 +136,8 @@ public final class GoPlayerPlacement {
             if (stone == null) return;
             matrices.pushPose();
             matrices.translate(stonePosition.x, stonePosition.y, stonePosition.z);
-            matrices.scale(width, height, width);
+            orient(matrices, face);
+            matrices.scale(scale, scale, scale);
             stone.submit(matrices, queue, light, OverlayTexture.NO_OVERLAY, 0);
             matrices.popPose();
         }
@@ -124,7 +160,8 @@ public final class GoPlayerPlacement {
         Vec3 shoulder = side.add(0, (state.isCrouching ? 1.22 : 1.33) * state.scale, 0);
         Vec3 rest = shoulder.add(forward.scale(.20)).add(0, -.47, 0);
         Vec3 target = board.surface(action.point(), GoBoard.HEIGHT + .016).subtract(player.getPosition(partialTick)).subtract(offset);
-        Vec3 grip = grip(board, rest, target, placingAge);
+        Vec3 normal = normal(board.face());
+        Vec3 grip = grip(normal, rest, target, placingAge);
         boolean carrying = placingAge < GoBoard.RELEASE_TICK;
         var hand = new GoBoardRenderer.Hand(shoulder, grip, state.skin.body().texturePath(), action.stone(),
             carrying ? .14f : .9f, right);
@@ -134,18 +171,18 @@ public final class GoPlayerPlacement {
             client.getItemModelResolver().updateForTopItem(stone, new ItemStack(McGo.stoneItem(action.stone())),
                 ItemDisplayContext.NONE, level, player, 0);
         }
-        float height = board.stoneScale();
-        Vec3 stonePosition = carrying ? grip : target;
-        return new Pose(hand, stone, stonePosition, height * board.span(), height, state.skin.model() == PlayerModelType.SLIM);
+        float scale = carrying ? heldScale(board, placingAge) : board.stoneScale();
+        Vec3 stonePosition = (carrying ? grip : target).add(normal.scale(GoStoneBoard.STONE_MODEL_OFFSET * scale - .016));
+        return new Pose(hand, stone, stonePosition, scale, board.face(), state.skin.model() == PlayerModelType.SLIM);
     }
 
-    private static Vec3 grip(GoStoneBoard board, Vec3 rest, Vec3 target, double age) {
-        Vec3 above = target.relative(board.face(), .14);
+    private static Vec3 grip(Vec3 normal, Vec3 rest, Vec3 target, double age) {
+        Vec3 above = target.add(normal.scale(.14));
         int release = GoBoard.RELEASE_TICK;
         if (age < 5) return rest.lerp(above, ease(age / 5));
         if (age < release) return above.lerp(target, ease((age - 5) / (release - 5)));
         double t = (age - release) / (GoBoard.ANIMATION_TICKS - release);
-        return target.lerp(rest, ease(t)).relative(board.face(), .15 * Math.sin(Math.PI * t));
+        return target.lerp(rest, ease(t)).add(normal.scale(.15 * Math.sin(Math.PI * t)));
     }
 
     private static double ease(double t) { return t * t * (3 - 2 * t); }

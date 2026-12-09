@@ -1,6 +1,6 @@
 {
   "type": "minecraft:stonecutting",
-  "ingredient": "mcgogame:black_iron_stone",
+  "ingredient": "mcgogame:black_iron_stone_single_convex",
   "result": {
     "id": "mcgogame:black_iron_stone_double_convex",
     "count": 1

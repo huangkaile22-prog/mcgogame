@@ -75,7 +75,7 @@ public final class GoGameTests {
         var dual = BuiltInRegistries.ITEM.getValue(McGo.id("black_gold_stone_double_convex"));
         byte white = McGo.stone(new ItemStack(single));
         byte black = McGo.stone(new ItemStack(dual));
-        helper.assertTrue(white > 10 && black > 20 && GoGame.color(white) == GoGame.WHITE && GoGame.color(black) == GoGame.BLACK
+        helper.assertTrue(white > 0 && white < 11 && black > 20 && GoGame.color(white) == GoGame.WHITE && GoGame.color(black) == GoGame.BLACK
             && single.getDefaultMaxStackSize() == 64 && dual.getDefaultMaxStackSize() == 64,
             "Convex variants must be independently registered in stacks of 64");
         var game = new GoGame();
@@ -89,12 +89,63 @@ public final class GoGameTests {
         helper.assertTrue(record.moves().getLast() == 2 + oldLast * 11 + 2
             && record.lastPosition().boardData().equals(game.boardData()),
             "Old move codes must remain stable alongside new shapes in the same record");
+        helper.assertTrue(McGo.stoneItem((byte) (white + 10)) == single, "Previous single-convex codes must stay valid");
         var world = helper.getLevel();
+        var player = helper.makeMockServerPlayerInLevel();
+        var legacy = new ItemStack(BuiltInRegistries.ITEM.getValue(McGo.id("white_diamond_stone")), 13);
+        player.getInventory().setItem(10, legacy);
+        legacy.getItem().inventoryTick(legacy, world, player, null);
+        helper.assertTrue(player.getInventory().getItem(10).is(single) && player.getInventory().getItem(10).getCount() == 13,
+            "An old regular stack must migrate to equivalent single-convex stones");
         var pos = helper.absolutePos(new BlockPos(1, 1, 1));
         world.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.getValue(McGo.id("oak_go_bowl")).defaultBlockState());
         var bowl = (GoBowl) world.getBlockEntity(pos);
         bowl.put(new ItemStack(dual, 64), black);
         helper.assertTrue(bowl.size() == 64 && bowl.peek(0).is(dual), "A bowl must keep the convex item");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void boardMakerValidatesSelectionsAndConsumesMaterials(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        world.setBlockAndUpdate(pos, McGo.BOARD_MAKER.defaultBlockState());
+        var player = helper.makeMockServerPlayerInLevel();
+        player.teleportTo(pos.getX() + .5, pos.getY(), pos.getZ() + 1.5);
+        var menu = new GoBoardMakerMenu(1, player.getInventory(), net.minecraft.world.inventory.ContainerLevelAccess.create(world, pos));
+        helper.assertTrue(!menu.clickMenuButton(player, 99) && !menu.clickMenuButton(player, GoBoardMakerMenu.CRAFT),
+            "Unrecognized actions and empty crafting must fail");
+        menu.getSlot(GoBoardMakerMenu.MATERIAL).set(new ItemStack(Items.IRON_BLOCK, 50));
+        menu.getSlot(GoBoardMakerMenu.INK).set(new ItemStack(Items.INK_SAC, 5));
+        menu.getSlot(GoBoardMakerMenu.WATER).set(new ItemStack(Items.WATER_BUCKET));
+        menu.clickMenuButton(player, GoBoardMakerMenu.SIZE_BUTTON + 3);
+        helper.assertTrue(menu.preview().is(BuiltInRegistries.ITEM.getValue(McGo.id("iron_grand_go_board")))
+            && menu.materialCost() == 50 && menu.inkCost() == 5 && menu.canCraft(), "5×5 iron must use the correct output and costs");
+        menu.clickMenuButton(player, GoBoardMakerMenu.NINE);
+        helper.assertTrue(menu.size() == 0 && !menu.clickMenuButton(player, GoBoardMakerMenu.SIZE_BUTTON + 3),
+            "A small line count must reject unsupported footprints");
+        menu.clickMenuButton(player, GoBoardMakerMenu.SIZE_BUTTON + 1);
+        var output = BuiltInRegistries.ITEM.getValue(McGo.id("iron_9_big_go_board"));
+        helper.assertTrue(menu.clickMenuButton(player, GoBoardMakerMenu.CRAFT)
+            && menu.getSlot(GoBoardMakerMenu.MATERIAL).getItem().getCount() == 42
+            && menu.getSlot(GoBoardMakerMenu.INK).getItem().getCount() == 3
+            && menu.getSlot(GoBoardMakerMenu.WATER).getItem().isEmpty()
+            && player.getInventory().countItem(output) == 1 && player.getInventory().countItem(Items.BUCKET) == 1,
+            "Crafting must charge eight materials, two ink sacs, and one bucket of water");
+        helper.assertTrue(!menu.clickMenuButton(player, GoBoardMakerMenu.CRAFT), "The used water must not be reused");
+        menu.clickMenuButton(player, GoBoardMakerMenu.SPIRIT_BOARD);
+        menu.getSlot(GoBoardMakerMenu.MATERIAL).set(new ItemStack(Items.OAK_PLANKS, 2));
+        menu.getSlot(GoBoardMakerMenu.WATER).set(new ItemStack(Items.WATER_BUCKET));
+        helper.assertTrue(!menu.canCraft(), "A spirit board requires its own token");
+        menu.getSlot(GoBoardMakerMenu.SPIRIT).set(new ItemStack(Items.AMETHYST_SHARD));
+        helper.assertTrue(menu.clickMenuButton(player, GoBoardMakerMenu.CRAFT)
+            && menu.getSlot(GoBoardMakerMenu.SPIRIT).getItem().isEmpty()
+            && player.getInventory().countItem(BuiltInRegistries.ITEM.getValue(McGo.id("sai_spirit_board"))) == 1,
+            "The maker must also produce specialized boards");
+        world.removeBlock(pos, false);
+        helper.assertTrue(!menu.stillValid(player), "Breaking the station must invalidate the session");
+        menu.removed(player);
+        helper.assertTrue(player.getInventory().countItem(Items.INK_SAC) == 2, "Closing returns unused ingredients");
         helper.succeed();
     }
 

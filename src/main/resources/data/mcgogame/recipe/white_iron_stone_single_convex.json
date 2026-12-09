@@ -1,8 +1,11 @@
 {
-  "type": "minecraft:stonecutting",
-  "ingredient": "mcgogame:white_iron_stone",
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:white_dye"
+  ],
   "result": {
     "id": "mcgogame:white_iron_stone_single_convex",
-    "count": 1
+    "count": 16
   }
 }

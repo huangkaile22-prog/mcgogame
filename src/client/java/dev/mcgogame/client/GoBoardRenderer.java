@@ -38,7 +38,6 @@ final class GoBoardRenderer<T extends BlockEntity & GoStoneBoard> implements Blo
         final boolean[] dead = new boolean[GoGame.POINTS];
         final ItemStackRenderState[] palette = new ItemStackRenderState[GoGame.PALETTE_SIZE];
         final BitSet resolved = new BitSet(GoGame.PALETTE_SIZE);
-        Hand hand;
         float scale;
         boolean showDead;
         final BitSet hidden = new BitSet(GoGame.POINTS);
@@ -86,8 +85,6 @@ final class GoBoardRenderer<T extends BlockEntity & GoStoneBoard> implements Blo
             resolve(board, state, stone);
         }
         GoPlayerPlacement.hideHeldStones(board, partialTick, state.hidden);
-        state.hand = GoPlayerPlacement.firstPerson(board, partialTick);
-        if (state.hand != null) resolve(board, state, state.hand.stone());
     }
 
     private void resolve(T board, State state, byte stone) {
@@ -106,17 +103,17 @@ final class GoBoardRenderer<T extends BlockEntity & GoStoneBoard> implements Blo
             pose.translate(-.5, 0, -.5);
             pose.mulPose(Axis.XP.rotationDegrees(90));
         }
-        float markerScale = state.scale * state.span / GoStoneBoard.STONE_SCALE;
+        float markerScale = state.scale / GoStoneBoard.STONE_SCALE;
         for (int point = 0; point < state.roads * state.roads; point++) {
             byte stone = state.stones[point];
             if (stone == 0 || state.hidden.get(point)) continue;
             Vec3 base = at(point, state.span, state.roads, GoBoard.HEIGHT + 0.0006);
             drawStone(state, pose, queue, stone, base);
             if (point == state.lastPlacedPoint) {
-                GoGeometry.lastMoveMarker(pose, queue, base.add(0, .41 * state.scale, 0), markerScale);
+                GoGeometry.lastMoveMarker(pose, queue, base.add(0, .48 * state.scale, 0), markerScale);
             }
             if (state.showDead && state.dead[point]) {
-                GoGeometry.ring(pose, queue, base.add(0, .41 * state.scale, 0), 0xfcec795f, markerScale);
+                GoGeometry.ring(pose, queue, base.add(0, .48 * state.scale, 0), 0xfcec795f, markerScale);
             }
         }
         if (state.hint != null) {
@@ -124,11 +121,6 @@ final class GoBoardRenderer<T extends BlockEntity & GoStoneBoard> implements Blo
             GoGeometry.spiritMarker(pose, queue, marker, state.span, GoSpiritKind.byId(state.hint.kind()).tint());
         }
         pose.popPose();
-        Hand hand = state.hand;
-        if (hand != null) {
-            GoGeometry.hand(pose, queue, hand, state.lightCoords);
-            if (hand.stone() != 0) drawStone(state, pose, queue, hand.stone(), hand.grip().add(0, -0.008, 0));
-        }
     }
 
     private static Vec3 at(int point, int span, int roads, double height) {
@@ -138,7 +130,7 @@ final class GoBoardRenderer<T extends BlockEntity & GoStoneBoard> implements Blo
     private static void drawStone(State state, PoseStack pose, SubmitNodeCollector queue, byte stone, Vec3 base) {
         pose.pushPose();
         pose.translate(base.x, base.y + GoStoneBoard.STONE_MODEL_OFFSET * state.scale, base.z);
-        pose.scale(state.scale * state.span, state.scale, state.scale * state.span);
+        pose.scale(state.scale, state.scale, state.scale);
         state.palette[stone].submit(pose, queue, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         pose.popPose();
     }

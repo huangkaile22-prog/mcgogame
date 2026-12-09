@@ -55,7 +55,7 @@ abstract class HeldStoneMixin {
         if (hand == InteractionHand.MAIN_HAND
             && dev.mcgogame.client.GoGeometry.pickup(pose, queue, player, partialTick, light)) {
             callback.cancel();
-        } else if (dev.mcgogame.client.GoPlayerPlacement.placing(player, hand)) {
+        } else if (dev.mcgogame.client.GoPlayerPlacement.renderFirstPerson(pose, queue, player, hand, partialTick, light)) {
             callback.cancel();
         } else if (McGo.stone(stack) != 0) {
             boolean right = (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT)

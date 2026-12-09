@@ -47,6 +47,7 @@ public final class GoClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(GoKifuView.TYPE, (view, context) ->
             context.client().setScreen(new GoKifuScreen(view.recording())));
         net.minecraft.client.gui.screens.MenuScreens.register(McGo.RECORDER_MENU, GoRecorderScreen::new);
+        net.minecraft.client.gui.screens.MenuScreens.register(McGo.BOARD_MAKER_MENU, GoBoardMakerScreen::new);
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (level.isClientSide() && !player.isSpectator() && player.isShiftKeyDown()
                 && hand == net.minecraft.world.InteractionHand.MAIN_HAND

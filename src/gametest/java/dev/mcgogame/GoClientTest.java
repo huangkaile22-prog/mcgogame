@@ -181,6 +181,7 @@ public final class GoClientTest implements FabricClientGameTest {
             testSpiritBoards(context, world, board.south(130), guest);
             world.getServer().runOnServer(server -> server.getPlayerList().remove(guest));
             testCompactBoardsAndGomoku(context, world, board.south(145));
+            testBoardMaker(context, world, board.south(150));
         }
     }
 
@@ -929,6 +930,44 @@ public final class GoClientTest implements FabricClientGameTest {
         use(context, gomoku, GoBoard.HEIGHT);
         context.waitFor(client -> client.level.getBlockEntity(gomoku) instanceof GoGomoku game
             && game.stoneAt(GoGomoku.POINTS / 2) == 0 && game.turn() == GoGame.BLACK);
+    }
+
+    private static void testBoardMaker(ClientGameTestContext context, TestSingleplayerContext world, BlockPos maker) {
+        world.getServer().runOnServer(server -> {
+            var player = server.getPlayerList().getPlayers().getFirst();
+            var level = player.level();
+            for (BlockPos floor : BlockPos.betweenClosed(maker.offset(-2, -1, -3), maker.offset(2, -1, 1))) {
+                level.setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
+            }
+            level.setBlockAndUpdate(maker, McGo.BOARD_MAKER.defaultBlockState());
+            player.teleportTo(maker.getX() + .5, maker.getY(), maker.getZ() - 1.5);
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        });
+        context.waitFor(client -> client.level.getBlockState(maker).is(McGo.BOARD_MAKER)
+            && client.player.getMainHandItem().isEmpty() && client.player.getZ() > maker.getZ() - 2);
+        use(context, maker, 1);
+        context.waitFor(client -> client.screen != null && client.player.containerMenu instanceof GoBoardMakerMenu);
+        world.getServer().runOnServer(server -> {
+            var menu = (GoBoardMakerMenu) server.getPlayerList().getPlayers().getFirst().containerMenu;
+            menu.getSlot(GoBoardMakerMenu.MATERIAL).set(new ItemStack(net.minecraft.world.item.Items.CHERRY_PLANKS, 8));
+            menu.getSlot(GoBoardMakerMenu.INK).set(new ItemStack(net.minecraft.world.item.Items.INK_SAC, 2));
+            menu.getSlot(GoBoardMakerMenu.WATER).set(new ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
+            menu.broadcastChanges();
+        });
+        context.runOnClient(client -> {
+            int id = client.player.containerMenu.containerId;
+            client.gameMode.handleInventoryButtonClick(id, GoBoardMakerMenu.THIRTEEN);
+            client.gameMode.handleInventoryButtonClick(id, GoBoardMakerMenu.SIZE_BUTTON + 1);
+        });
+        var board = BuiltInRegistries.ITEM.getValue(McGo.id("cherry_13_big_go_board"));
+        context.waitFor(client -> client.player.containerMenu instanceof GoBoardMakerMenu menu
+            && menu.preview().is(board) && menu.canCraft());
+        context.takeScreenshot("go-board-maker");
+        context.runOnClient(client -> client.gameMode.handleInventoryButtonClick(client.player.containerMenu.containerId, GoBoardMakerMenu.CRAFT));
+        context.waitFor(client -> client.player.getInventory().countItem(board) == 1
+            && client.player.getInventory().countItem(net.minecraft.world.item.Items.BUCKET) == 1);
+        context.runOnClient(client -> client.player.closeContainer());
+        context.waitFor(client -> client.screen == null);
     }
 
     private static void use(ClientGameTestContext context, BlockPos pos, double height) {

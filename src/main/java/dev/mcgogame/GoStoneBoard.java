@@ -19,5 +19,5 @@ public interface GoStoneBoard {
     default Direction face() { return Direction.UP; }
     default int span() { return 1; }
     default int points() { return roads() * roads(); }
-    default float stoneScale() { return STONE_SCALE * (GoGame.SIZE - 1) / (roads() - 1); }
+    default float stoneScale() { return STONE_SCALE * span() * (GoGame.SIZE - 1) / (roads() - 1); }
 }

@@ -1,8 +1,11 @@
 {
-  "type": "minecraft:stonecutting",
-  "ingredient": "mcgogame:black_diamond_stone",
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:diamond",
+    "minecraft:black_dye"
+  ],
   "result": {
     "id": "mcgogame:black_diamond_stone_single_convex",
-    "count": 1
+    "count": 24
   }
 }

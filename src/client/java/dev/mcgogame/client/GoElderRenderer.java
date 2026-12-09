@@ -46,7 +46,6 @@ final class GoElderRenderer extends HumanoidMobRenderer<GoElder, GoElderRenderer
         GoBoardRenderer.Hand hand;
         final ItemStackRenderState stone = new ItemStackRenderState();
         float stoneScale;
-        float stoneWidth;
         Component side, opponent;
     }
 
@@ -129,7 +128,6 @@ final class GoElderRenderer extends HumanoidMobRenderer<GoElder, GoElderRenderer
         state.hand = new GoBoardRenderer.Hand(shoulder, grip, TEXTURE, color, state.carrying ? .14f : .9f, true);
         if (state.carrying) {
             state.stoneScale = board.stoneScale();
-            state.stoneWidth = state.stoneScale * board.span();
             items.updateForTopItem(state.stone, new ItemStack(McGo.stoneItem(color)),
                 ItemDisplayContext.NONE, npc.level(), npc, 0);
         }
@@ -152,7 +150,7 @@ final class GoElderRenderer extends HumanoidMobRenderer<GoElder, GoElderRenderer
             Vec3 grip = state.hand.grip();
             pose.pushPose();
             pose.translate(grip.x, grip.y, grip.z);
-            pose.scale(state.stoneWidth, state.stoneScale, state.stoneWidth);
+            pose.scale(state.stoneScale, state.stoneScale, state.stoneScale);
             state.stone.submit(pose, queue, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             pose.popPose();
         }

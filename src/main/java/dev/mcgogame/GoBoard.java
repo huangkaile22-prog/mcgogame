@@ -164,7 +164,7 @@ public final class GoBoard extends BlockEntity implements GoStoneBoard {
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(McGo.stoneItem(stone)));
         sync();
         GoPickup.animate(player, surface(point, HEIGHT + .013),
-            stone, stoneScale() * span());
+            stone, stoneScale());
         GoStonePlacement.send(player, this, point, stone, net.minecraft.world.InteractionHand.MAIN_HAND, true);
     }
 

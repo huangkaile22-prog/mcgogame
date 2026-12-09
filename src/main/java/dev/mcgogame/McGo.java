@@ -28,12 +28,12 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public final class McGo implements ModInitializer {
-    private static final String[] WOODS = {
+    static final String[] WOODS = {
         "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove",
         "cherry", "pale_oak", "bamboo", "crimson", "warped"
     };
     private static final String[] MATERIALS = {"wood", "stone", "diamond", "iron", "gold"};
-    private static final String[] STONE_SHAPES = {"", "_single_convex", "_double_convex"};
+    private static final Item[] LEGACY_STONES = new Item[11];
     private static final Item[] STONES = new Item[GoGame.PALETTE_SIZE];
     public static Block CUSHION;
     public static BlockEntityType<GoRobot> ROBOT;
@@ -61,6 +61,8 @@ public final class McGo implements ModInitializer {
     public static Item KIFU_PAPER;
     public static DataComponentType<GoKifu> KIFU;
     public static MenuType<GoRecorderMenu> RECORDER_MENU;
+    public static MenuType<GoBoardMakerMenu> BOARD_MAKER_MENU;
+    public static Block BOARD_MAKER;
     public static EntityType<GoSeat> SEAT;
     public static EntityType<GoElder> ELDER;
     public static EntityType<GoElder> LEGACY_ELDER;
@@ -90,15 +92,22 @@ public final class McGo implements ModInitializer {
             EntityType.Builder.<GoSeat>of(GoSeat::new, MobCategory.MISC)
                 .sized(0.1f, 0.1f).clientTrackingRange(6).updateInterval(2)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("seat"))));
-        for (int shape = 0; shape < STONE_SHAPES.length; shape++) {
-            for (int material = 0; material < MATERIALS.length; material++) {
-                for (int color = GoGame.BLACK; color <= GoGame.WHITE; color++) {
-                    String name = (color == GoGame.BLACK ? "black_" : "white_") + MATERIALS[material] + "_stone" + STONE_SHAPES[shape];
-                    int id = (shape * MATERIALS.length + material) * 2 + color;
-                    STONES[id] = registerItem(name, new Item(itemProperties(name).stacksTo(64)));
-                }
+        for (int material = 0; material < MATERIALS.length; material++) {
+            for (int color = GoGame.BLACK; color <= GoGame.WHITE; color++) {
+                String name = (color == GoGame.BLACK ? "black_" : "white_") + MATERIALS[material] + "_stone";
+                int id = material * 2 + color;
+                String single = name + "_single_convex";
+                String dual = name + "_double_convex";
+                Item singleStone = registerItem(single, new Item(itemProperties(single).stacksTo(64)));
+                STONES[id] = STONES[10 + id] = singleStone;
+                STONES[20 + id] = registerItem(dual, new Item(itemProperties(dual).stacksTo(64)));
+                LEGACY_STONES[id] = registerItem(name, new GoLegacyStone(itemProperties(name).stacksTo(64), singleStone));
             }
         }
+        String maker = "go_board_maker";
+        BOARD_MAKER = register(maker, new GoBoardMakerBlock(woodProperties(maker).strength(2.5f)));
+        BOARD_MAKER_MENU = Registry.register(BuiltInRegistries.MENU, id("board_maker"),
+            new MenuType<>(GoBoardMakerMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
         String counter = "go_counter";
         Block station = register(counter, new GoFurniture(BlockBehaviour.Properties.of()
             .setId(ResourceKey.create(Registries.BLOCK, id(counter))).strength(2), GoFurniture.Kind.COUNTER));
@@ -175,10 +184,10 @@ public final class McGo implements ModInitializer {
             bands.add(HEADBANDS[rank - 1]);
         }
         tab("boards", boards.stream().map(Block::asItem).toList());
-        tab("stones", java.util.Arrays.asList(STONES).subList(1, STONES.length));
+        tab("stones", java.util.Arrays.asList(STONES).subList(11, STONES.length));
         tab("bowls", bowls.stream().map(Block::asItem).toList());
         tab("tools", List.of(CUSHION.asItem(), CLEANER, station.asItem(), bell.asItem(), NIGIRI_BLOCK.asItem(), VIEWER, RECORDER, RECORD,
-            KIFU_RECORDER, KIFU_PAPER, DISPLAY_BLOCK.asItem(), linker, robot.asItem(), GUIDE_STICK, MATCH_DIRECTOR));
+            KIFU_RECORDER, KIFU_PAPER, DISPLAY_BLOCK.asItem(), linker, robot.asItem(), GUIDE_STICK, MATCH_DIRECTOR, BOARD_MAKER.asItem()));
         tab("fans", List.of(FOLDING_FAN, skyFan, cosmicFan));
         tab("gomoku", List.of(GOMOKU_BOARD.asItem()));
         tab("players", players);
@@ -292,7 +301,7 @@ public final class McGo implements ModInitializer {
 
     public static byte stone(ItemStack stack) {
         for (byte id = 1; id < STONES.length; id++) {
-            if (stack.is(STONES[id])) return id;
+            if (stack.is(STONES[id]) || (id < LEGACY_STONES.length && stack.is(LEGACY_STONES[id]))) return id;
         }
         return 0;
     }

@@ -1,5 +1,5 @@
 {
-  "parent": "mcgogame:item/go_stone_base",
+  "parent": "mcgogame:item/go_stone_single_convex_base",
   "textures": {
     "body": "minecraft:block/polished_blackstone_bricks",
     "particle": "minecraft:block/polished_blackstone_bricks"
