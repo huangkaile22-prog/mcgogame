@@ -439,7 +439,6 @@
   "mcgogame.board_maker.design_13": "13×13",
   "mcgogame.board_maker.design_19": "19×19",
   "mcgogame.board_maker.design_gomoku": "Gomoku",
-  "mcgogame.board_maker.design_spirit": "Spirit",
   "mcgogame.board_maker.size_1": "1×1",
   "mcgogame.board_maker.size_2": "2×2",
   "mcgogame.board_maker.size_3": "3×3",
@@ -448,10 +447,8 @@
   "mcgogame.board_maker.material": "Material",
   "mcgogame.board_maker.ink": "Ink Sac",
   "mcgogame.board_maker.water": "Water",
-  "mcgogame.board_maker.token": "Spirit Item",
   "mcgogame.board_maker.craft": "Make Board",
   "mcgogame.board_maker.cost": "%s material + %s ink + water",
-  "mcgogame.board_maker.needs_material": "Insert planks, iron, gold or diamond blocks",
-  "mcgogame.board_maker.needs_oak": "Gomoku requires oak planks",
-  "mcgogame.board_maker.needs_spirit": "Add oak planks and a spirit item"
+  "mcgogame.board_maker.needs_material": "Insert planks, iron ingots, gold ingots or diamonds",
+  "mcgogame.board_maker.needs_oak": "Gomoku requires oak planks"
 }

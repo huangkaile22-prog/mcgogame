@@ -87,25 +87,25 @@ public final class GoPlayerPlacement {
         var inverse = new Quaternionf(camera.rotation()).conjugate();
         boolean right = (player.getMainArm() == HumanoidArm.RIGHT) == move.action().mainHand();
         Vec3 rest = new Vec3(right ? .18 : -.18, -.15, -.42);
-        Vec3 origin = board.surface(move.action().point(), GoBoard.HEIGHT);
-        Vec3 normal = transform(inverse, normal(board.face()));
-        Vec3 target = transform(inverse, origin.subtract(camera.position())).add(normal.scale(.016));
+        Vec3 origin = board.surface(move.action().point(), GoBoard.HEIGHT + .016);
+        Vec3 target = transform(inverse, origin.subtract(camera.position()));
+        double depth = -target.z;
+        if (depth < .08) return false;
+        // Project the intersection onto the hand layer so a close board cannot pull the mesh into the camera.
+        target = target.scale(.48 / depth);
+        target = new Vec3(Math.clamp(target.x, -.39, .39), Math.clamp(target.y, -.30, .20), -.48);
+        Vec3 normal = transform(inverse, normal(board.face())).multiply(1, 1, 0);
         Vec3 grip = grip(normal, rest, target, age);
-        GoGeometry.renderHand(pose, queue, player, right, grip, (float) ease((age - GoBoard.RELEASE_TICK) / 2), light);
+        // Move the held hand as one rigid pose instead of stretching an arm toward the board.
+        pose.pushPose();
+        Vec3 shift = grip.subtract(rest);
+        pose.translate(shift.x, shift.y, shift.z);
+        GoGeometry.renderHand(pose, queue, player, right, rest, (float) ease((age - GoBoard.RELEASE_TICK) / 2), light);
         if (age < GoBoard.RELEASE_TICK) {
-            float scale = heldScale(board, age);
-            Vec3 center = grip.add(normal.scale(GoStoneBoard.STONE_MODEL_OFFSET * scale - .016));
-            var item = new ItemStackRenderState();
-            Minecraft.getInstance().getItemModelResolver().updateForTopItem(item, new ItemStack(McGo.stoneItem(move.action().stone())),
-                ItemDisplayContext.NONE, level, player, 0);
-            pose.pushPose();
-            pose.translate(center.x, center.y, center.z);
-            pose.mulPose(inverse);
-            orient(pose, board.face());
-            pose.scale(scale, scale, scale);
-            item.submit(pose, queue, light, OverlayTexture.NO_OVERLAY, 0);
-            pose.popPose();
+            GoGeometry.drawHeldStone(pose, queue, player, new ItemStack(McGo.stoneItem(move.action().stone())),
+                rest, GoGeometry.HELD_STONE_SCALE, light);
         }
+        pose.popPose();
         return true;
     }
 

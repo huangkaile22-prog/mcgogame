@@ -1,6 +1,6 @@
 # Minecraft 围棋 · 项目代码与逻辑手册
 
-这份手册对应源码 `0.5.10`。交接时先读 [AGENTS.md](../AGENTS.md)，玩法与合成见 [README.md](../README.md)。行为细节以对应源文件为准。
+这份手册对应源码 `0.5.11`。交接时先读 [AGENTS.md](../AGENTS.md)，玩法与合成见 [README.md](../README.md)。行为细节以对应源文件为准。
 
 ## 目录
 
@@ -70,7 +70,9 @@
 
 ## 棋盘制作器
 
-[GoBoardMakerBlock](../src/main/java/dev/mcgogame/GoBoardMakerBlock.java) 右键打开 [GoBoardMakerMenu](../src/main/java/dev/mcgogame/GoBoardMakerMenu.java)。菜单为每位玩家提供独立输入槽，用 DataSlot 同步路数与尺寸。服务端按方块位置、可选尺寸、材质和数量校验制作，再扣料、向背包发成品和空桶。菜单关闭或制作器被拆时，剩余投入会返还。普通围棋、五子棋和附魂棋盘的生存制作均由这个菜单负责。
+[GoBoardMakerBlock](../src/main/java/dev/mcgogame/GoBoardMakerBlock.java) 右键打开 [GoBoardMakerMenu](../src/main/java/dev/mcgogame/GoBoardMakerMenu.java)。菜单为每位玩家提供独立输入槽，用 DataSlot 同步路数与尺寸。服务端按方块位置、可选尺寸、材质和数量校验制作，再扣料、向背包发成品和空桶。菜单关闭或制作器被拆时，剩余投入会返还。普通围棋和五子棋的生存制作由这个菜单负责。金属材料用铁锭、金锭，钻石款使用单颗钻石。附魂棋盘没有制作配方。
+
+四个棋馆模板各保留一处标记。两座模板池通过 go_hall_spirit_board 加载原版规则处理器，该处理器只替换这处标记。每座棋馆约有一成概率出现一张附魂棋盘，三种等概率，未抽中时标记还原为空气。
 
 ## 数子与观战屏
 
@@ -148,7 +150,7 @@
 | --- | --- |
 | 棋盘、最后一步和死棋 | [`GoBoardRenderer`](../src/client/java/dev/mcgogame/client/GoBoardRenderer.java) 读取客户端盘面，沿 `GoStoneBoard` 的棋格间距缩放 3D 棋子。围棋盘同时绘制最后一手金标和棋魂提示 |
 | 准星提示 | [`GoCursor`](../src/client/java/dev/mcgogame/client/GoCursor.java) 通过 HUD 元素投影目标交叉点，读取预判和同步的禁劫位 |
-| 玩家第一人称 | `GoPlayerPlacement` 接收服务端确认的落子，并通过 `HeldStoneMixin` 在同一条第一人称渲染路径绘制手与棋子。棋子三个轴等比缩放，释放刻交由盘面渲染。`HeldStoneMixin` 和 `GoGeometry` 绘制持子与取子，`GoPickup` 为取子发送目标和材质 |
+| 玩家第一人称 | `GoPlayerPlacement` 接收服务端确认的落子，并通过 `HeldStoneMixin` 复用取子时的手持棋子渲染。第一人称动画把整只手和棋子一起移向交叉点，保持固定尺寸与视线深度。手指长度固定，张合由关节角度驱动，第一人称手臂在镜头坐标中直接构建网格并使用皮肤渲染层。释放刻交给盘面渲染。`HeldStoneMixin` 和 `GoGeometry` 绘制持子与取子，`GoPickup` 为取子发送目标和材质 |
 | 玩家第三人称和旁观 | 围棋和五子棋在成功落子或取子后，由 `GoStonePlacement` 向操作者及实体追踪者发动作。`GoPlayerPlacement` 按玩家缓存动作约 15 刻，`GoAvatarPose` 与 `AvatarStateMixin` 共同承载姿态。`AvatarRendererMixin`、`PlayerModelMixin`、`LivingEntityRendererMixin` 隐去正在动画的原版手或手持物并提交自定义手。棋子约在第 8 刻显示于盘面 |
 | 棋手与机器人 | `GoElderRenderer` 读实体同步数据并绘制手和头顶对局信息。`GoRobotRenderer` 读方块实体更新里的机械臂目标，同步放子 |
 | 形状共用 | [`GoGeometry`](../src/client/java/dev/mcgogame/client/GoGeometry.java) 包含手臂、棋子夹持、取子、菱形和世界形状。`GoGrid` 为棋盘界面和观战屏提供网格绘制 |
@@ -222,7 +224,7 @@ $env:GRADLE_USER_HOME = (Resolve-Path .toolchain/gradle-cache).Path
 | [`src/gametest/resources/fabric.mod.json`](../src/gametest/resources/fabric.mod.json) | 测试模组入口列表 |
 
 - `build` 含服务端 GameTest，并在 `build/libs` 输出对应版本 JAR。`runClientGameTest` 会打开游戏窗口、运行脚本并保存截图。服务端日志位于 `build/run/gameTest/logs/`，客户端日志和截图分别在 `build/run/clientGameTest/logs/` 与 `build/run/clientGameTest/screenshots/`。
-- 当前发布文件为 `build/libs/mcgogame-0.5.10.jar`。
+- 当前发布文件为 `build/libs/mcgogame-0.5.11.jar`。
 - 本机提供 `.toolchain/shader-test.init.gradle` 和 `.toolchain/shader-test/` 作为可选的 Iris/光影环境。日常规则验证可先用默认客户端。
 - 看不到棋子、菱形或人物动作时，依次检查服务端提交、方块实体/负载或实体追踪、客户端数据接收、渲染坐标、渲染层和可见时段。多格棋盘可先核对锚点与朝向。
 - 棋魂或困难 AI 提示无结果时，核对服务器的引擎与权重是否同处一个配置目录、系统架构、可执行权限、KataGo 日志及当前落点是否合法。棋魂在分析期间盘面变化时需要重新请教。

@@ -2,9 +2,16 @@ package dev.mcgogame.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import org.joml.Matrix3f;
 import dev.mcgogame.GoPickup;
 import dev.mcgogame.McGo;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.core.Direction;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -28,6 +35,9 @@ public final class GoGeometry {
     };
 
     private static final int[][] MARKER_CORNERS = {{0, -1}, {-1, 0}, {0, 1}, {1, 0}};
+
+    static final float HELD_STONE_SCALE = .052f;
+    private record SkinSample(float u, float v) {}
 
     private static final int GRASP_TICK = 9;
     private static final int PICKUP_TICKS = 18;
@@ -78,7 +88,7 @@ public final class GoGeometry {
         renderHand(pose, queue, player, right, grip, opening, light);
         boolean grasped = age >= GRASP_TICK;
         float scale = grasped ? net.minecraft.util.Mth.lerp((float) ease((age - GRASP_TICK) / (PICKUP_TICKS - GRASP_TICK)),
-            pickup.scale(), .052f) : pickup.scale();
+            pickup.scale(), HELD_STONE_SCALE) : pickup.scale();
         drawHeldStone(pose, queue, player, new ItemStack(McGo.stoneItem(pickup.stone())),
             grasped ? grip : target, scale, light);
         return true;
@@ -151,14 +161,63 @@ public final class GoGeometry {
                             ItemStack stack, boolean right, int light) {
         Vec3 grip = restGrip(right);
         renderHand(pose, queue, player, right, grip, 0, light);
-        drawHeldStone(pose, queue, player, stack, grip, .052f, light);
+        drawHeldStone(pose, queue, player, stack, grip, HELD_STONE_SCALE, light);
     }
 
     static void renderHand(PoseStack pose, SubmitNodeCollector queue, AbstractClientPlayer player,
                                    boolean right, Vec3 grip, float opening, int light) {
-        Vec3 shoulder = new Vec3(right ? .27 : -.27, -.29, -.04);
-        hand(pose, queue, new GoBoardRenderer.Hand(shoulder, grip, player.getSkin().body().texturePath(),
-            (byte) 0, opening, right), light);
+        double side = right ? 1 : -1;
+        SkinSample palm = handSample(right);
+        var layer = RenderTypes.entityTranslucent(player.getSkin().body().texturePath());
+        queue.submitCustomGeometry(pose, layer, (view, vertices) -> {
+            armPart(view, vertices, grip.add(side * .085, -.059, .075), grip.add(side * .32, -.34, .04),
+                .061, .050, palm, light);
+            armPart(view, vertices, grip.add(side * .029, -.011, .015), grip.add(side * .09, -.069, .075),
+                .054, .033, palm, light);
+            float release = Math.clamp(opening, 0, 1);
+            fingerPart(view, vertices, grip.add(side * .042, .007, .014), side, -.13 - release * .18, .047, palm, light);
+            fingerPart(view, vertices, grip.add(side * .041, -.018, .020), side, .10 + release * .18, .044, palm, light);
+            fingerPart(view, vertices, grip.add(side * .051, -.022, .030), side, .44, .031, palm, light);
+            fingerPart(view, vertices, grip.add(side * .054, -.029, .036), side, .56, .026, palm, light);
+            fingerPart(view, vertices, grip.add(side * .055, -.044, .018), side, -.48, .030, palm, light);
+        });
+    }
+
+    private static SkinSample handSample(boolean right) {
+        return new SkinSample((right ? 45.5f : 37.5f) / 64, (right ? 30.5f : 62.5f) / 64);
+    }
+
+    private static void fingerPart(PoseStack.Pose pose, VertexConsumer vertices, Vec3 start, double side,
+                                   double pitch, double length, SkinSample sample, int light) {
+        Vec3 joint = start.add(-side * Math.cos(pitch) * length * .55, -Math.sin(pitch) * length * .55, 0);
+        Vec3 end = joint.add(-side * Math.cos(pitch + .16) * length * .45, -Math.sin(pitch + .16) * length * .45, -.004);
+        armPart(pose, vertices, start, joint, .011, .012, sample, light);
+        armPart(pose, vertices, joint, end, .010, .011, sample, light);
+    }
+
+    private static void armPart(PoseStack.Pose pose, VertexConsumer vertices, Vec3 from, Vec3 to, double width,
+                                double depth, SkinSample skin, int light) {
+        // Build the hand in camera space without a scale or an axis rotation near the projection plane.
+        Vec3 forward = to.subtract(from).normalize();
+        Vec3 across = forward.cross(new Vec3(0, 0, 1)).normalize().scale(width * .5);
+        Vec3 thickness = forward.cross(across.normalize()).scale(depth * .5);
+        var corners = new Vec3[8];
+        for (int i = 0; i < corners.length; i++) {
+            corners[i] = ((i & 4) == 0 ? from : to)
+                .add(across.scale((i & 1) == 0 ? -1 : 1)).add(thickness.scale((i & 2) == 0 ? -1 : 1));
+        }
+        for (int[] face : FACES) {
+            Vec3 normal = corners[face[1]].subtract(corners[face[0]])
+                .cross(corners[face[2]].subtract(corners[face[0]])).normalize();
+            for (int i = 0; i < face.length; i++) {
+                Vec3 point = corners[face[i]];
+                float u = skin.u() + (i < 2 ? -.004f : .004f);
+                float v = skin.v() + (i == 0 || i == 3 ? -.004f : .004f);
+                vertices.addVertex(pose, (float) point.x, (float) point.y, (float) point.z).setColor(0xffffffff)
+                    .setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                    .setNormal(pose, (float) normal.x, (float) normal.y, (float) normal.z);
+            }
+        }
     }
 
     static void drawHeldStone(PoseStack pose, SubmitNodeCollector queue, AbstractClientPlayer player,
@@ -191,62 +250,65 @@ public final class GoGeometry {
         if (flat.lengthSqr() < .0001) flat = new Vec3(0, 0, -1);
         Vec3 wrist = hand.grip().subtract(flat.scale(.092)).add(0, .014, 0);
         Vec3 elbow = hand.shoulder().lerp(wrist, .48).add(0, -.055, 0);
+        var palm = handSample(hand.right());
         if (sleeved) {
             beam(pose, queue, hand.shoulder(), elbow, .226f, 0xff31615c, light);
             beam(pose, queue, elbow, wrist.subtract(flat.scale(.065)), .167f, 0xff31615c, light);
             beam(pose, queue, wrist.subtract(flat.scale(.085)), wrist.subtract(flat.scale(.05)),
                 .169f, 0xffb39055, light);
         } else if (playerArmWidth > 0) {
-            float u = (hand.right() ? 46.5f : 37.5f) / 64;
             float v = (hand.right() ? 22.5f : 54.5f) / 64;
-            segment(pose, queue, hand.skin(), hand.shoulder(), elbow, playerArmWidth, light, u, v);
-            segment(pose, queue, hand.skin(), elbow, wrist, playerArmWidth * .78f, light, u, v + .047f);
+            segment(pose, queue, hand.skin(), hand.shoulder(), elbow, playerArmWidth, light, new SkinSample(palm.u(), v));
+            segment(pose, queue, hand.skin(), elbow, wrist, playerArmWidth * .78f, light, new SkinSample(palm.u(), v + .047f));
         } else {
-            segment(pose, queue, hand.skin(), hand.shoulder(), elbow, .068f, light);
-            segment(pose, queue, hand.skin(), elbow, wrist, .052f, light);
+            segment(pose, queue, hand.skin(), hand.shoulder(), elbow, .068f, light, palm);
+            segment(pose, queue, hand.skin(), elbow, wrist, .052f, light, palm);
         }
 
         pose.pushPose();
         pose.translate(hand.grip().x, hand.grip().y, hand.grip().z);
-        pose.mulPose(new Quaternionf().rotationTo(0, 0, 1, (float) flat.x, 0, (float) flat.z));
+        pose.mulPose(Axis.YP.rotation((float) Math.atan2(flat.x, flat.z)));
         double side = hand.right() ? 1 : -1;
-        double spread = hand.opening() * .019;
-        box(pose, queue, hand.skin(), light, -.027f, -.004f, -.099f, .027f, .029f, -.045f);
-        finger(pose, queue, hand.skin(), light, side * -.012, .009, -.051,
-            side * -.008, -.014 - spread, -.024, side * -.002, -.012 - spread, .009, .012f);
-        finger(pose, queue, hand.skin(), light, side * .002, .019, -.047,
-            side * .003, .023 + spread, -.023, side * .001, .012 + spread, .010, .012f);
-        finger(pose, queue, hand.skin(), light, side * .014, .013, -.052,
-            side * .019, .010, -.035, side * .018, -.003, -.041, .011f);
-        finger(pose, queue, hand.skin(), light, side * .023, .013, -.060,
-            side * .028, .007, -.044, side * .025, -.004, -.051, .010f);
-        finger(pose, queue, hand.skin(), light, side * -.022, .007, -.077,
-            side * -.031, .001, -.061, side * -.024, -.003, -.045, .014f);
+        float opening = Math.clamp(hand.opening(), 0, 1);
+        skinBox(pose, queue, hand.skin(), light, palm, -.027f, -.004f, -.099f, .027f, .029f, -.045f);
+        finger(pose, queue, hand.skin(), light, palm, side * -.012, .009, -.050, 19 + 8 * opening, -11, .011f);
+        finger(pose, queue, hand.skin(), light, palm, side * .002, .019, -.047, -10 - 8 * opening, 12, .011f);
+        finger(pose, queue, hand.skin(), light, palm, side * .014, .013, -.055, 28, 23, .010f);
+        finger(pose, queue, hand.skin(), light, palm, side * .023, .013, -.066, 38, 27, .009f);
+        finger(pose, queue, hand.skin(), light, palm, side * -.023, .007, -.079, 44, -24, .013f);
         pose.popPose();
     }
 
-    private static void finger(PoseStack pose, SubmitNodeCollector queue, Identifier skin, int light,
-                               double rootX, double rootY, double rootZ, double jointX, double jointY,
-                               double jointZ, double tipX, double tipY, double tipZ, float width) {
-        Vec3 joint = new Vec3(jointX, jointY, jointZ);
-        segment(pose, queue, skin, new Vec3(rootX, rootY, rootZ), joint, width, light);
-        segment(pose, queue, skin, joint, new Vec3(tipX, tipY, tipZ), width * .84f, light);
+    private static void finger(PoseStack pose, SubmitNodeCollector queue, Identifier skin, int light, SkinSample sample,
+                               double x, double y, double z, float pitch, float bend, float width) {
+        float half = width * .5f;
+        pose.pushPose();
+        pose.translate(x, y, z);
+        pose.mulPose(Axis.XP.rotationDegrees(pitch));
+        skinBox(pose, queue, skin, light, sample, -half, -half, 0, half, half, .025f);
+        pose.translate(0, 0, .024);
+        pose.mulPose(Axis.XP.rotationDegrees(bend));
+        skinBox(pose, queue, skin, light, sample, -half * .8f, -half * .8f, 0, half * .8f, half * .8f, .017f);
+        pose.popPose();
     }
 
     private static void segment(PoseStack pose, SubmitNodeCollector queue, Identifier skin,
-                                Vec3 origin, Vec3 tip, float width, int light) {
-        segment(pose, queue, skin, origin, tip, width, light, 46.5f / 64, 29.5f / 64);
-    }
-
-    private static void segment(PoseStack pose, SubmitNodeCollector queue, Identifier skin,
-                                Vec3 origin, Vec3 tip, float width, int light, float u, float v) {
-        Vec3 direction = tip.subtract(origin).normalize();
+                                Vec3 origin, Vec3 tip, float width, int light, SkinSample sample) {
+        Vec3 offset = tip.subtract(origin);
+        double length = offset.length();
+        if (length < .0001) return;
+        Vec3 forward = offset.scale(1 / length);
+        Vec3 reference = Math.abs(forward.y) < .9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
+        Vec3 side = reference.cross(forward).normalize();
+        Vec3 up = forward.cross(side);
+        var rotation = new Matrix3f().setColumn(0, (float) side.x, (float) side.y, (float) side.z)
+            .setColumn(1, (float) up.x, (float) up.y, (float) up.z)
+            .setColumn(2, (float) forward.x, (float) forward.y, (float) forward.z);
         pose.pushPose();
         pose.translate(origin.x, origin.y, origin.z);
-        pose.mulPose(new Quaternionf().rotationTo(0, 0, 1, (float) direction.x, (float) direction.y, (float) direction.z));
+        pose.mulPose(new Quaternionf().setFromNormalized(rotation));
         float half = width * 0.5f;
-        cuboid(pose, queue, skin, light, 0xffffffff, u, v,
-            -half, -half, -half, half, half, (float) origin.distanceTo(tip));
+        skinBox(pose, queue, skin, light, sample, -half, -half, -half, half, half, (float) length);
         pose.popPose();
     }
 
@@ -264,9 +326,23 @@ public final class GoGeometry {
         pose.popPose();
     }
 
-    private static void box(PoseStack pose, SubmitNodeCollector queue, Identifier skin, int light,
-                            float x1, float y1, float z1, float x2, float y2, float z2) {
-        cuboid(pose, queue, skin, light, 0xffffffff, 46.5f / 64, 29.5f / 64, x1, y1, z1, x2, y2, z2);
+    private static void skinBox(PoseStack pose, SubmitNodeCollector queue, Identifier skin, int light, SkinSample sample,
+                                float x1, float y1, float z1, float x2, float y2, float z2) {
+        // Build the cube at its true dimensions so shader normals use an orthonormal pose.
+        var cube = new ModelPart.Cube(0, 0, x1 * 16, y1 * 16, z1 * 16,
+            (x2 - x1) * 16, (y2 - y1) * 16, (z2 - z1) * 16, 0, 0, 0, false, 64, 64,
+            EnumSet.allOf(Direction.class));
+        for (var polygon : cube.polygons) {
+            var vertices = polygon.vertices();
+            // Leave a nonzero UV area inside the sampled texel for shader tangent calculation.
+            float halfTexel = .003f;
+            vertices[0] = vertices[0].remap(sample.u() - halfTexel, sample.v() - halfTexel);
+            vertices[1] = vertices[1].remap(sample.u() + halfTexel, sample.v() - halfTexel);
+            vertices[2] = vertices[2].remap(sample.u() + halfTexel, sample.v() + halfTexel);
+            vertices[3] = vertices[3].remap(sample.u() - halfTexel, sample.v() + halfTexel);
+        }
+        var model = new ModelPart(List.of(cube), Map.of());
+        queue.submitModelPart(model, pose, RenderTypes.entityTranslucent(skin), light, OverlayTexture.NO_OVERLAY, null);
     }
 
     private static void cuboid(PoseStack pose, SubmitNodeCollector queue, Identifier texture, int light, int tint,

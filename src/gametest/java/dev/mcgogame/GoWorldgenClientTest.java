@@ -68,7 +68,7 @@ public final class GoWorldgenClientTest implements FabricClientGameTest {
             for (int cz = min.z(); cz <= max.z(); cz++) for (int cx = min.x(); cx <= max.x(); cx++) level.getChunk(cx, cz);
             var chunks = new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1);
             bounds.set(chunks);
-            int boards = 0, filledBowls = 0, doors = 0;
+            int boards = 0, filledBowls = 0, doors = 0, spiritBoards = 0;
             for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(box.minX(), box.minY(), box.minZ()),
                      new BlockPos(box.maxX(), box.maxY(), box.maxZ()))) {
                 if (level.getBlockEntity(pos) instanceof GoBoard go && go.isHallBoard()) {
@@ -76,7 +76,9 @@ public final class GoWorldgenClientTest implements FabricClientGameTest {
                     station.compareAndSet(null, pos.immutable());
                 }
                 if (level.getBlockEntity(pos) instanceof GoBowl bowl && bowl.size() == 88) filledBowls++;
+                if (level.getBlockEntity(pos) instanceof GoSpiritBoard) spiritBoards++;
                 var block = level.getBlockState(pos);
+                if (block.is(Blocks.BLUE_GLAZED_TERRACOTTA)) throw new AssertionError("Unprocessed spirit board marker");
                 if (block.is(Blocks.DARK_OAK_DOOR) && block.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER) {
                     if (!level.getBlockState(pos.above()).is(Blocks.DARK_OAK_DOOR))
                         throw new AssertionError("Generated door is missing its upper half at " + pos);
@@ -85,6 +87,7 @@ public final class GoWorldgenClientTest implements FabricClientGameTest {
             }
             if (boards != (large ? 5 : 3) || filledBowls != 2 * boards)
                 throw new AssertionError("Generated furnishings missing: " + boards + " boards and " + filledBowls + " bowls");
+            if (spiritBoards > 1) throw new AssertionError("A hall generated more than one spirit board");
             if (doors != (large ? 6 : 4)) throw new AssertionError("Generated hall has " + doors + " door leaves");
             var pos = station.get();
             for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {

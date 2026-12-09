@@ -17,13 +17,13 @@ import net.minecraft.world.item.Items;
 public final class GoBoardMakerMenu extends AbstractContainerMenu {
     public static final int CRAFT = 10;
     public static final int SIZE_BUTTON = 20;
-    public static final int MATERIAL = 0, INK = 1, WATER = 2, SPIRIT = 3;
-    public static final int NINE = 0, THIRTEEN = 1, NINETEEN = 2, GOMOKU = 3, SPIRIT_BOARD = 4;
-    public static final int WALL = 4;
+    public static final int MATERIAL = 0, INK = 1, WATER = 2;
+    private static final int INGREDIENT_SLOTS = 3;
+    public static final int NINE = 0, THIRTEEN = 1, NINETEEN = 2, GOMOKU = 3;
     private static final int[] WIDTHS = {1, 2, 3, 5, 1};
     private static final String[] SIZES = {"", "_big", "_giant", "_grand", "_wall"};
 
-    private final SimpleContainer ingredients = new SimpleContainer(4);
+    private final SimpleContainer ingredients = new SimpleContainer(INGREDIENT_SLOTS);
     private final DataSlot design = DataSlot.standalone();
     private final DataSlot size = DataSlot.standalone();
     private final ContainerLevelAccess access;
@@ -36,16 +36,15 @@ public final class GoBoardMakerMenu extends AbstractContainerMenu {
         design.set(NINETEEN);
         addDataSlot(design);
         addDataSlot(size);
-        for (int input = 0; input < 4; input++) {
+        for (int input = 0; input < INGREDIENT_SLOTS; input++) {
             int index = input;
-            addSlot(new Slot(ingredients, index, 26 + 59 * index, 101) {
+            addSlot(new Slot(ingredients, index, 42 + 74 * index, 101) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
                     return switch (index) {
                         case MATERIAL -> material(stack) != null;
                         case INK -> stack.is(Items.INK_SAC);
                         case WATER -> stack.is(Items.WATER_BUCKET);
-                        case SPIRIT -> spirit(stack) != null;
                         default -> false;
                     };
                 }
@@ -76,10 +75,6 @@ public final class GoBoardMakerMenu extends AbstractContainerMenu {
             case THIRTEEN -> material + "_13" + SIZES[size()] + "_go_board";
             case NINETEEN -> material + SIZES[size()] + "_go_board";
             case GOMOKU -> material.equals("oak") ? "gomoku_board" : null;
-            case SPIRIT_BOARD -> {
-                GoSpiritKind spirit = spirit(ingredients.getItem(SPIRIT));
-                yield material.equals("oak") && spirit != null ? spirit.id() + "_spirit_board" : null;
-            }
             default -> null;
         };
         return id == null ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.getValue(McGo.id(id)));
@@ -94,7 +89,7 @@ public final class GoBoardMakerMenu extends AbstractContainerMenu {
     @Override
     public boolean clickMenuButton(Player player, int action) {
         if (!(player instanceof ServerPlayer) || player.isSpectator() || !stillValid(player)) return false;
-        if (action >= NINE && action <= SPIRIT_BOARD) {
+        if (action >= NINE && action <= GOMOKU) {
             design.set(action);
             if (!sizeAllowed(size())) size.set(0);
         } else if (sizeAllowed(action - SIZE_BUTTON)) {
@@ -104,7 +99,6 @@ public final class GoBoardMakerMenu extends AbstractContainerMenu {
             ingredients.removeItem(MATERIAL, materialCost());
             ingredients.removeItem(INK, inkCost());
             ingredients.removeItem(WATER, 1);
-            if (design() == SPIRIT_BOARD) ingredients.removeItem(SPIRIT, 1);
             player.getInventory().placeItemBackInInventory(new ItemStack(Items.BUCKET));
             player.getInventory().placeItemBackInInventory(output);
             access.execute((world, pos) -> GoFurniture.sound(world, pos, SoundEvents.UI_STONECUTTER_TAKE_RESULT));
@@ -119,7 +113,8 @@ public final class GoBoardMakerMenu extends AbstractContainerMenu {
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
-        if (index < 4 ? !moveItemStackTo(stack, 4, slots.size(), true) : !moveItemStackTo(stack, 0, 4, false))
+        if (index < INGREDIENT_SLOTS ? !moveItemStackTo(stack, INGREDIENT_SLOTS, slots.size(), true)
+            : !moveItemStackTo(stack, 0, INGREDIENT_SLOTS, false))
             return ItemStack.EMPTY;
         if (stack.isEmpty()) slot.set(ItemStack.EMPTY);
         else slot.setChanged();
@@ -144,17 +139,11 @@ public final class GoBoardMakerMenu extends AbstractContainerMenu {
             return Arrays.asList(McGo.WOODS).contains(wood) ? wood : null;
         }
         return switch (path) {
-            case "iron_block" -> "iron";
-            case "gold_block" -> "gold";
-            case "diamond_block" -> "diamond";
+            case "iron_ingot" -> "iron";
+            case "gold_ingot" -> "gold";
+            case "diamond" -> "diamond";
             default -> null;
         };
     }
 
-    private static GoSpiritKind spirit(ItemStack stack) {
-        if (stack.is(Items.AMETHYST_SHARD)) return GoSpiritKind.SAI;
-        if (stack.is(Items.PRISMARINE_SHARD)) return GoSpiritKind.CHU_YING;
-        if (stack.is(Items.LAPIS_LAZULI)) return GoSpiritKind.KE_JIE;
-        return null;
-    }
 }

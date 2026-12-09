@@ -115,7 +115,12 @@ public final class GoGameTests {
         var menu = new GoBoardMakerMenu(1, player.getInventory(), net.minecraft.world.inventory.ContainerLevelAccess.create(world, pos));
         helper.assertTrue(!menu.clickMenuButton(player, 99) && !menu.clickMenuButton(player, GoBoardMakerMenu.CRAFT),
             "Unrecognized actions and empty crafting must fail");
-        menu.getSlot(GoBoardMakerMenu.MATERIAL).set(new ItemStack(Items.IRON_BLOCK, 50));
+        var material = menu.getSlot(GoBoardMakerMenu.MATERIAL);
+        helper.assertTrue(material.mayPlace(new ItemStack(Items.IRON_INGOT))
+            && material.mayPlace(new ItemStack(Items.GOLD_INGOT)) && material.mayPlace(new ItemStack(Items.DIAMOND))
+            && !material.mayPlace(new ItemStack(Items.IRON_BLOCK)) && !material.mayPlace(new ItemStack(Items.GOLD_BLOCK)),
+            "The maker uses individual ingots and diamonds");
+        material.set(new ItemStack(Items.IRON_INGOT, 50));
         menu.getSlot(GoBoardMakerMenu.INK).set(new ItemStack(Items.INK_SAC, 5));
         menu.getSlot(GoBoardMakerMenu.WATER).set(new ItemStack(Items.WATER_BUCKET));
         menu.clickMenuButton(player, GoBoardMakerMenu.SIZE_BUTTON + 3);
@@ -133,19 +138,44 @@ public final class GoGameTests {
             && player.getInventory().countItem(output) == 1 && player.getInventory().countItem(Items.BUCKET) == 1,
             "Crafting must charge eight materials, two ink sacs, and one bucket of water");
         helper.assertTrue(!menu.clickMenuButton(player, GoBoardMakerMenu.CRAFT), "The used water must not be reused");
-        menu.clickMenuButton(player, GoBoardMakerMenu.SPIRIT_BOARD);
-        menu.getSlot(GoBoardMakerMenu.MATERIAL).set(new ItemStack(Items.OAK_PLANKS, 2));
+        helper.assertTrue(!menu.clickMenuButton(player, 4), "The old spirit design cannot be selected by a network button");
+        menu.clickMenuButton(player, GoBoardMakerMenu.GOMOKU);
+        material.set(new ItemStack(Items.OAK_PLANKS, 2));
         menu.getSlot(GoBoardMakerMenu.WATER).set(new ItemStack(Items.WATER_BUCKET));
-        helper.assertTrue(!menu.canCraft(), "A spirit board requires its own token");
-        menu.getSlot(GoBoardMakerMenu.SPIRIT).set(new ItemStack(Items.AMETHYST_SHARD));
         helper.assertTrue(menu.clickMenuButton(player, GoBoardMakerMenu.CRAFT)
-            && menu.getSlot(GoBoardMakerMenu.SPIRIT).getItem().isEmpty()
-            && player.getInventory().countItem(BuiltInRegistries.ITEM.getValue(McGo.id("sai_spirit_board"))) == 1,
-            "The maker must also produce specialized boards");
+            && player.getInventory().countItem(McGo.GOMOKU_BOARD.asItem()) == 1, "Gomoku must remain craftable");
         world.removeBlock(pos, false);
         helper.assertTrue(!menu.stillValid(player), "Breaking the station must invalidate the session");
         menu.removed(player);
         helper.assertTrue(player.getInventory().countItem(Items.INK_SAC) == 2, "Closing returns unused ingredients");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void hallSpiritBoardRollsOneAmongThreeRareResults(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var id = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.PROCESSOR_LIST,
+            McGo.id("go_hall_spirit_board"));
+        var processor = world.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.PROCESSOR_LIST)
+            .getOrThrow(id).value().list().getFirst();
+        var outcomes = new java.util.HashMap<net.minecraft.world.level.block.Block, Integer>();
+        var settings = new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings();
+        BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+        int x0 = origin.getX() & ~15, z0 = origin.getZ() & ~15;
+        for (int i = 0; i < 2048; i++) {
+            var position = new BlockPos(x0 + i % 16, origin.getY() + i / 256, z0 + i / 16 % 16);
+            var marker = new net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo(
+                position, Blocks.BLUE_GLAZED_TERRACOTTA.defaultBlockState(), null);
+            var result = processor.processBlock(world, BlockPos.ZERO, BlockPos.ZERO, marker, marker, settings).state();
+            outcomes.merge(result.getBlock(), 1, Integer::sum);
+        }
+        int misses = outcomes.getOrDefault(Blocks.AIR, 0);
+        helper.assertTrue(misses > 1700 && misses < 1950 && outcomes.size() == 4,
+            "A single slot must usually produce air and sometimes each of the three spirit boards");
+        for (GoSpiritKind spirit : GoSpiritKind.values()) {
+            var board = BuiltInRegistries.BLOCK.getValue(McGo.id(spirit.id() + "_spirit_board"));
+            helper.assertTrue(outcomes.getOrDefault(board, 0) > 40, "Every spirit must have its own chance to generate");
+        }
         helper.succeed();
     }
 

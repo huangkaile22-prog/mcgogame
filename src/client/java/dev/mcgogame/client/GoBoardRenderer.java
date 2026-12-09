@@ -109,11 +109,12 @@ final class GoBoardRenderer<T extends BlockEntity & GoStoneBoard> implements Blo
             if (stone == 0 || state.hidden.get(point)) continue;
             Vec3 base = at(point, state.span, state.roads, GoBoard.HEIGHT + 0.0006);
             drawStone(state, pose, queue, stone, base);
+            double markerHeight = state.scale * (GoGame.doubleConvex(stone) ? .59 : .26);
             if (point == state.lastPlacedPoint) {
-                GoGeometry.lastMoveMarker(pose, queue, base.add(0, .48 * state.scale, 0), markerScale);
+                GoGeometry.lastMoveMarker(pose, queue, base.add(0, markerHeight, 0), markerScale);
             }
             if (state.showDead && state.dead[point]) {
-                GoGeometry.ring(pose, queue, base.add(0, .48 * state.scale, 0), 0xfcec795f, markerScale);
+                GoGeometry.ring(pose, queue, base.add(0, markerHeight, 0), 0xfcec795f, markerScale);
             }
         }
         if (state.hint != null) {

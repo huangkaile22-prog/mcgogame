@@ -439,7 +439,6 @@
   "mcgogame.board_maker.design_13": "13 路",
   "mcgogame.board_maker.design_19": "19 路",
   "mcgogame.board_maker.design_gomoku": "五子棋",
-  "mcgogame.board_maker.design_spirit": "附魂",
   "mcgogame.board_maker.size_1": "1×1",
   "mcgogame.board_maker.size_2": "2×2",
   "mcgogame.board_maker.size_3": "3×3",
@@ -448,10 +447,8 @@
   "mcgogame.board_maker.material": "材质",
   "mcgogame.board_maker.ink": "墨囊",
   "mcgogame.board_maker.water": "水桶",
-  "mcgogame.board_maker.token": "魂石",
   "mcgogame.board_maker.craft": "制作棋盘",
   "mcgogame.board_maker.cost": "%s 材料 · %s 墨囊 · 水桶",
-  "mcgogame.board_maker.needs_material": "放入木板、铁块、金块或钻石块",
-  "mcgogame.board_maker.needs_oak": "五子棋使用橡木木板",
-  "mcgogame.board_maker.needs_spirit": "放橡木木板及对应附魂材料"
+  "mcgogame.board_maker.needs_material": "放入木板、铁锭、金锭或钻石",
+  "mcgogame.board_maker.needs_oak": "五子棋使用橡木木板"
 }

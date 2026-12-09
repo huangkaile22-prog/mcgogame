@@ -6,9 +6,7 @@
       "element": {
         "element_type": "minecraft:single_pool_element",
         "location": "mcgogame:small_go_hall_a",
-        "processors": {
-          "processors": []
-        },
+        "processors": "mcgogame:go_hall_spirit_board",
         "projection": "rigid"
       }
     },
@@ -17,9 +15,7 @@
       "element": {
         "element_type": "minecraft:single_pool_element",
         "location": "mcgogame:small_go_hall_b",
-        "processors": {
-          "processors": []
-        },
+        "processors": "mcgogame:go_hall_spirit_board",
         "projection": "rigid"
       }
     }

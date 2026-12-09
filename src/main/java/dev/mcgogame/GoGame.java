@@ -96,6 +96,8 @@ public final class GoGame {
         return stone == 0 ? 0 : 1 + (stone - 1) % 2;
     }
 
+    public static boolean doubleConvex(byte stone) { return stone >= 21 && stone < PALETTE_SIZE; }
+
     public static int opposite(int color) {
         return 3 - color;
     }

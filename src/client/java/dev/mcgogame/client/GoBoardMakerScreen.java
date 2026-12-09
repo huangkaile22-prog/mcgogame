@@ -10,9 +10,9 @@ import net.minecraft.world.entity.player.Inventory;
 final class GoBoardMakerScreen extends AbstractContainerScreen<GoBoardMakerMenu> {
     private static final int WIDTH = 248, HEIGHT = 236;
     private static final int PAPER = 0xffebd8b4, FRAME = 0xff483b32, INK = 0xff30271e;
-    private static final String[] DESIGNS = {"9", "13", "19", "gomoku", "spirit"};
+    private static final String[] DESIGNS = {"9", "13", "19", "gomoku"};
     private static final String[] SIZES = {"1", "2", "3", "5", "wall"};
-    private static final String[] INPUTS = {"material", "ink", "water", "token"};
+    private static final String[] INPUTS = {"material", "ink", "water"};
     private final Button[] designs = new Button[DESIGNS.length];
     private final Button[] sizes = new Button[SIZES.length];
     private Button craft;
@@ -29,7 +29,7 @@ final class GoBoardMakerScreen extends AbstractContainerScreen<GoBoardMakerMenu>
     protected void init() {
         super.init();
         for (int i = 0; i < designs.length; i++) {
-            designs[i] = button(label("design_" + DESIGNS[i]), i, 9 + i * 46, 28, 43);
+            designs[i] = button(label("design_" + DESIGNS[i]), i, 9 + i * 58, 28, 55);
         }
         for (int i = 0; i < sizes.length; i++) {
             sizes[i] = button(label("size_" + SIZES[i]), GoBoardMakerMenu.SIZE_BUTTON + i, 9 + i * 46, 58, 43);
@@ -50,8 +50,8 @@ final class GoBoardMakerScreen extends AbstractContainerScreen<GoBoardMakerMenu>
         craft.active = menu.canCraft();
         graphics.fill(leftPos, topPos, leftPos + WIDTH, topPos + HEIGHT, FRAME);
         graphics.fill(leftPos + 3, topPos + 3, leftPos + WIDTH - 3, topPos + HEIGHT - 3, PAPER);
-        highlight(graphics, menu.design(), 49);
-        highlight(graphics, menu.size(), 79);
+        highlight(graphics, menu.design(), 49, 58, 55);
+        highlight(graphics, menu.size(), 79, 46, 43);
         graphics.fill(leftPos + 8, topPos + 83, leftPos + WIDTH - 8, topPos + 120, 0xffd9bd90);
         for (var slot : menu.slots) {
             int x = leftPos + slot.x, y = topPos + slot.y;
@@ -60,7 +60,7 @@ final class GoBoardMakerScreen extends AbstractContainerScreen<GoBoardMakerMenu>
         }
         for (int i = 0; i < INPUTS.length; i++) {
             Component text = label(INPUTS[i]);
-            graphics.text(font, text, leftPos + 34 + i * 59 - font.width(text) / 2, topPos + 88, INK, false);
+            graphics.text(font, text, leftPos + 50 + i * 74 - font.width(text) / 2, topPos + 88, INK, false);
         }
         var output = menu.preview();
         if (!output.isEmpty()) {
@@ -68,8 +68,7 @@ final class GoBoardMakerScreen extends AbstractContainerScreen<GoBoardMakerMenu>
             graphics.text(font, font.plainSubstrByWidth(output.getHoverName().getString(), 127),
                 leftPos + 31, topPos + 123, INK, false);
             graphics.text(font, label("cost", menu.materialCost(), menu.inkCost()), leftPos + 31, topPos + 137, INK, false);
-        } else graphics.text(font, label(menu.design() == GoBoardMakerMenu.SPIRIT_BOARD ? "needs_spirit"
-            : menu.design() == GoBoardMakerMenu.GOMOKU ? "needs_oak" : "needs_material"), leftPos + 10, topPos + 131, INK, false);
+        } else graphics.text(font, label(menu.design() == GoBoardMakerMenu.GOMOKU ? "needs_oak" : "needs_material"), leftPos + 10, topPos + 131, INK, false);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (!output.isEmpty() && mouseX >= leftPos + 9 && mouseX < leftPos + 27
             && mouseY >= topPos + 125 && mouseY < topPos + 143) {
@@ -77,9 +76,9 @@ final class GoBoardMakerScreen extends AbstractContainerScreen<GoBoardMakerMenu>
         }
     }
 
-    private void highlight(GuiGraphicsExtractor graphics, int selected, int y) {
-        int x = leftPos + 9 + selected * 46;
-        graphics.fill(x, topPos + y, x + 43, topPos + y + 2, 0xff19766a);
+    private void highlight(GuiGraphicsExtractor graphics, int selected, int y, int spacing, int width) {
+        int x = leftPos + 9 + selected * spacing;
+        graphics.fill(x, topPos + y, x + width, topPos + y + 2, 0xff19766a);
     }
 
     private static Component label(String key, Object... arguments) {

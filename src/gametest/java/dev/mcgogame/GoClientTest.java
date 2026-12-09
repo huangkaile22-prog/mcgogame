@@ -181,6 +181,7 @@ public final class GoClientTest implements FabricClientGameTest {
             testSpiritBoards(context, world, board.south(130), guest);
             world.getServer().runOnServer(server -> server.getPlayerList().remove(guest));
             testCompactBoardsAndGomoku(context, world, board.south(145));
+            testLargeNinePlacement(context, world, board.south(157));
             testBoardMaker(context, world, board.south(150));
         }
     }
@@ -930,6 +931,39 @@ public final class GoClientTest implements FabricClientGameTest {
         use(context, gomoku, GoBoard.HEIGHT);
         context.waitFor(client -> client.level.getBlockEntity(gomoku) instanceof GoGomoku game
             && game.stoneAt(GoGomoku.POINTS / 2) == 0 && game.turn() == GoGame.BLACK);
+    }
+
+    private static void testLargeNinePlacement(ClientGameTestContext context, TestSingleplayerContext world, BlockPos pos) {
+        var item = BuiltInRegistries.ITEM.getValue(McGo.id("white_gold_stone_double_convex"));
+        var block = BuiltInRegistries.BLOCK.getValue(McGo.id("oak_9_big_go_board"));
+        world.getServer().runOnServer(server -> {
+            var player = server.getPlayerList().getPlayers().getFirst();
+            var level = player.level();
+            for (BlockPos floor : BlockPos.betweenClosed(pos.offset(-1, -1, -2), pos.offset(2, -1, 2)))
+                level.setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
+            for (int i = 0; i < 4; i++) {
+                level.setBlockAndUpdate(pos.offset(i % 2, 0, i / 2), block.defaultBlockState()
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.from2DDataValue(i ^ 2)));
+            }
+            player.teleportTo(pos.getX() + .6, pos.getY(), pos.getZ() - .6);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item, 2));
+        });
+        context.waitFor(client -> client.player.getMainHandItem().is(item)
+            && GoFurniture.boardAt(client.level, pos) != null && client.player.getZ() > pos.getZ() - 1);
+        context.runOnClient(client -> client.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+            GoFurniture.boardAt(client.level, pos).surface(22, GoBoard.HEIGHT)));
+        context.waitTicks(3);
+        context.takeScreenshot("go-hand-skin");
+        context.runOnClient(client -> {
+            Vec3 target = GoFurniture.boardAt(client.level, pos).surface(22, GoBoard.HEIGHT);
+            client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(target, Direction.UP, BlockPos.containing(target), false));
+        });
+        context.waitFor(client -> dev.mcgogame.client.GoPlayerPlacement.placing(client.player, InteractionHand.MAIN_HAND));
+        context.waitTicks(3);
+        context.takeScreenshot("go-large-nine-placement");
+        context.waitTicks(16);
+        context.takeScreenshot("go-large-nine-released");
     }
 
     private static void testBoardMaker(ClientGameTestContext context, TestSingleplayerContext world, BlockPos maker) {
