@@ -41,15 +41,32 @@ public record GoKifu(String initial, int firstTurn, int initialPasses, List<Inte
         return game;
     }
 
+    private static final int ORIGINAL_PALETTE_SIZE = 11;
+    private static final int SHAPED_MOVES = 2 + GoGame.POINTS * ORIGINAL_PALETTE_SIZE;
+    private static final int SHAPED_STONES = GoGame.PALETTE_SIZE - ORIGINAL_PALETTE_SIZE;
+
+    // Keep the original move codes stable so existing boards and written records replay unchanged.
+    static int placement(int point, byte stone) {
+        if (stone < ORIGINAL_PALETTE_SIZE) return 2 + point * ORIGINAL_PALETTE_SIZE + stone;
+        return SHAPED_MOVES + point * SHAPED_STONES + stone - ORIGINAL_PALETTE_SIZE;
+    }
+
+    public static int point(int entry) {
+        return entry < SHAPED_MOVES ? (entry - 2) / ORIGINAL_PALETTE_SIZE : (entry - SHAPED_MOVES) / SHAPED_STONES;
+    }
+
+    static byte stone(int entry) {
+        return (byte) (entry < SHAPED_MOVES ? (entry - 2) % ORIGINAL_PALETTE_SIZE
+            : ORIGINAL_PALETTE_SIZE + (entry - SHAPED_MOVES) % SHAPED_STONES);
+    }
+
     public static void replay(GoGame game, int entry) {
         if (entry < 0) game.take(-1 - entry);
         else if (entry == 0) game.pass(game.turn());
         else if (entry == 1) game.resume(game.turn());
         else {
-            int move = entry - 2;
-            int point = move / GoGame.PALETTE_SIZE;
-            byte stone = (byte) (move % GoGame.PALETTE_SIZE);
-            game.play(point, stone, GoGame.color(stone));
+            byte stone = stone(entry);
+            game.play(point(entry), stone, GoGame.color(stone));
         }
     }
 

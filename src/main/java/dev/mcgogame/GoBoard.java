@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import java.util.BitSet;
 import java.util.Base64;
 import java.util.List;
-import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -22,14 +21,13 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.phys.Vec3;
 
-public final class GoBoard extends BlockEntity {
+public final class GoBoard extends BlockEntity implements GoStoneBoard {
     public static final double HEIGHT = 3 / 16.0;
     public static final double MARGIN = 1 / 16.0;
     public static final int RELEASE_TICK = 8;
     public static final int ANIMATION_TICKS = 15;
 
     private GoGame game;
-    private UUID lastPlayer;
     private GoElder elder;
     private boolean hallBoard;
     private GoRobot robot;
@@ -48,8 +46,6 @@ public final class GoBoard extends BlockEntity {
 
     void setElder(GoElder elder) { this.elder = elder; }
     private BitSet repeats = new BitSet();
-    private int animatedPoint = -1;
-    private long moveTime = -100;
     public GoBoard(BlockPos pos, BlockState state) {
         super(McGo.BOARD, pos, state);
         game = new GoGame(GoFurniture.boardRoads(state));
@@ -58,9 +54,11 @@ public final class GoBoard extends BlockEntity {
     public boolean isHallBoard() { return hallBoard; }
 
     public GoGame game() { return game; }
-    public int animatedPoint() { return animatedPoint; }
-    public long moveTime() { return moveTime; }
-    public UUID lastPlayer() { return lastPlayer; }
+    @Override
+    public int roads() { return game.size(); }
+
+    @Override
+    public byte stoneAt(int point) { return game.at(point); }
 
     public static double x(int point) { return x(point, GoGame.SIZE); }
     public static double z(int point) { return z(point, GoGame.SIZE); }
@@ -104,7 +102,6 @@ public final class GoBoard extends BlockEntity {
     }
 
     public void play(ServerPlayer player, ItemStack stack, int point, net.minecraft.world.InteractionHand hand) {
-        long now = level.getGameTime();
         byte stone = McGo.stone(stack);
         if (robot() != null && !robot.allows(player, GoGame.color(stone))) return;
         if (elder() != null && !elder.allows(player, GoGame.color(stone))) return;
@@ -119,12 +116,9 @@ public final class GoBoard extends BlockEntity {
         int[] captured = new int[GoGame.PALETTE_SIZE];
         for (byte taken : move.captures()) captured[taken]++;
         giveStones(player, captured);
-        animatedPoint = point;
-        moveTime = now;
-        lastPlayer = player.getUUID();
         player.swing(hand, true);
         sync();
-        GoStonePlacement.send(player, this, point, stone, hand);
+        GoStonePlacement.send(player, this, point, stone, hand, false);
     }
 
     static void giveStones(ServerPlayer player, int[] captured) {
@@ -168,10 +162,10 @@ public final class GoBoard extends BlockEntity {
         byte stone = game.take(point);
         if (stone == 0) return;
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(McGo.stoneItem(stone)));
-        animatedPoint = -1;
         sync();
         GoPickup.animate(player, surface(point, HEIGHT + .013),
-            stone, .047f * span());
+            stone, stoneScale() * span());
+        GoStonePlacement.send(player, this, point, stone, net.minecraft.world.InteractionHand.MAIN_HAND, true);
     }
 
     public void clear() {
@@ -179,8 +173,6 @@ public final class GoBoard extends BlockEntity {
         // Clear the board without duplicating captured stones.
         dropContents(world);
         game = new GoGame(game.size());
-        animatedPoint = -1;
-        moveTime = -100;
         sync();
     }
 
@@ -246,9 +238,6 @@ public final class GoBoard extends BlockEntity {
             GoGame replay = recording.get().lastPosition();
             game.restorePrisoners(replay.prisoners(GoGame.BLACK), replay.prisoners(GoGame.WHITE));
         }
-        lastPlayer = input.getString("last_player").map(UUID::fromString).orElse(null);
-        animatedPoint = input.getIntOr("animated_point", -1);
-        moveTime = input.getLongOr("move_time", -100);
         repeats = BitSet.valueOf(Base64.getDecoder().decode(input.getStringOr("repeats", "")));
     }
 
@@ -256,9 +245,6 @@ public final class GoBoard extends BlockEntity {
     public CompoundTag getUpdateTag(HolderLookup.Provider lookup) {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, lookup);
         writeVisible(output);
-        output.putInt("animated_point", animatedPoint);
-        output.putLong("move_time", moveTime);
-        if (lastPlayer != null) output.putString("last_player", lastPlayer.toString());
         BitSet forbidden = new BitSet();
         for (int color = 1; color <= 2; color++) {
             for (int point = 0; point < game.points(); point++) {

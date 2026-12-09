@@ -1,0 +1,7 @@
+{
+  "parent": "mcgogame:item/go_stone_single_convex_base",
+  "textures": {
+    "particle": "minecraft:block/dark_oak_planks",
+    "body": "minecraft:block/dark_oak_planks"
+  }
+}

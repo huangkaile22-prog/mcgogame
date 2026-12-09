@@ -70,6 +70,35 @@ public final class GoGameTests {
     }
 
     @GameTest
+    public void convexStonesKeepTheirShapeInCapturesAndMixedRecords(GameTestHelper helper) {
+        var single = BuiltInRegistries.ITEM.getValue(McGo.id("white_diamond_stone_single_convex"));
+        var dual = BuiltInRegistries.ITEM.getValue(McGo.id("black_gold_stone_double_convex"));
+        byte white = McGo.stone(new ItemStack(single));
+        byte black = McGo.stone(new ItemStack(dual));
+        helper.assertTrue(white > 10 && black > 20 && GoGame.color(white) == GoGame.WHITE && GoGame.color(black) == GoGame.BLACK
+            && single.getDefaultMaxStackSize() == 64 && dual.getDefaultMaxStackSize() == 64,
+            "Convex variants must be independently registered in stacks of 64");
+        var game = new GoGame();
+        game.play(0, white, GoGame.WHITE);
+        game.play(1, (byte) 1, GoGame.BLACK);
+        helper.assertTrue(game.play(game.size(), black, GoGame.BLACK).captures().equals(List.of(white))
+            && McGo.stoneItem(white) == single, "A capture must return the exact shape and material");
+        int oldLast = GoGame.POINTS - 1;
+        game.play(oldLast, (byte) 2, GoGame.WHITE);
+        var record = game.kifu();
+        helper.assertTrue(record.moves().getLast() == 2 + oldLast * 11 + 2
+            && record.lastPosition().boardData().equals(game.boardData()),
+            "Old move codes must remain stable alongside new shapes in the same record");
+        var world = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        world.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.getValue(McGo.id("oak_go_bowl")).defaultBlockState());
+        var bowl = (GoBowl) world.getBlockEntity(pos);
+        bowl.put(new ItemStack(dual, 64), black);
+        helper.assertTrue(bowl.size() == 64 && bowl.peek(0).is(dual), "A bowl must keep the convex item");
+        helper.succeed();
+    }
+
+    @GameTest
     public void gomokuHasIndependentRulesAndPersistsItsWinner(GameTestHelper helper) {
         var world = helper.getLevel();
         var pos = helper.absolutePos(new BlockPos(1, 1, 1));
@@ -92,7 +121,13 @@ public final class GoGameTests {
             net.minecraft.util.ProblemReporter.DISCARDING, world.registryAccess(), board.getUpdateTag(world.registryAccess())));
         helper.assertTrue(loaded.winner() == GoGame.WHITE && loaded.stoneAt(15) == 3,
             "The update packet must preserve the winner and stone material");
-        board.reset(world);
+        helper.assertTrue(board.take(47) == GoGame.WHITE && !board.finished() && board.turn() == GoGame.WHITE,
+            "Picking up a stone that breaks the winning line must restore play");
+        var cleanerUser = helper.makeMockServerPlayerInLevel();
+        var brush = new ItemStack(McGo.CLEANER);
+        ((GoGomokuBlock) state.getBlock()).useItemOn(brush, state, world, pos, cleanerUser, InteractionHand.MAIN_HAND,
+            new BlockHitResult(board.surface(15, GoBoard.HEIGHT), Direction.UP, pos, false));
+        helper.assertTrue(brush.getCount() == 1, "The cleaner must be reusable");
         helper.assertTrue(board.turn() == GoGame.BLACK && !board.finished() && board.stoneAt(15) == 0,
             "Resetting a finished game must clear the board and restore black's turn");
         helper.succeed();

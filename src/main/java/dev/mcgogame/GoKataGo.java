@@ -76,10 +76,9 @@ final class GoKataGo {
                 commands.append("play ").append(next == GoGame.BLACK ? 'B' : 'W').append(" pass\n");
                 next = GoGame.opposite(next);
             } else if (move >= 2) {
-                int encoded = move - 2;
-                int placedColor = GoGame.color((byte) (encoded % GoGame.PALETTE_SIZE));
+                int placedColor = GoGame.color(GoKifu.stone(move));
                 commands.append("play ").append(placedColor == GoGame.BLACK ? 'B' : 'W').append(' ')
-                    .append(coordinates(encoded / GoGame.PALETTE_SIZE, record.size())).append('\n');
+                    .append(coordinates(GoKifu.point(move), record.size())).append('\n');
                 next = GoGame.opposite(placedColor);
             }
         }

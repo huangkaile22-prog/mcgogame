@@ -868,6 +868,10 @@ public final class GoClientTest implements FabricClientGameTest {
 
     private static void testCompactBoardsAndGomoku(ClientGameTestContext context, TestSingleplayerContext world,
                                                    BlockPos gomoku) {
+        var single = BuiltInRegistries.ITEM.getValue(McGo.id("black_diamond_stone_single_convex"));
+        var dual = BuiltInRegistries.ITEM.getValue(McGo.id("white_iron_stone_double_convex"));
+        byte black = McGo.stone(new ItemStack(single));
+        byte white = McGo.stone(new ItemStack(dual));
         BlockPos nine = gomoku.west(2);
         BlockPos thirteen = gomoku.east(2);
         world.getServer().runOnServer(server -> {
@@ -883,17 +887,19 @@ public final class GoClientTest implements FabricClientGameTest {
                     .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.from2DDataValue(part ^ 2)));
             }
             for (GoBoard board : new GoBoard[]{GoFurniture.boardAt(level, nine), GoFurniture.boardAt(level, thirteen)}) {
-                board.game().play(board.game().points() / 2, (byte) 7, GoGame.BLACK);
-                board.game().play(board.game().points() - 1, (byte) 6, GoGame.WHITE);
+                int center = board.game().points() / 2;
+                board.game().play(center, black, GoGame.BLACK);
+                board.game().play(center + 1, white, GoGame.WHITE);
+                board.game().play(center + 2, (byte) 7, GoGame.BLACK);
                 board.sync();
             }
             level.setBlockAndUpdate(gomoku, McGo.GOMOKU_BOARD.defaultBlockState());
             player.teleportTo(gomoku.getX() + .5, gomoku.getY(), gomoku.getZ() - 2.5);
-            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(McGo.stoneItem((byte) 5), 3));
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(single));
         });
         context.waitFor(client -> client.level.getBlockEntity(gomoku) instanceof GoGomoku
             && GoFurniture.boardAt(client.level, nine) != null && GoFurniture.boardAt(client.level, thirteen) != null
-            && McGo.stone(client.player.getMainHandItem()) == 5);
+            && client.player.getMainHandItem().is(single));
         context.runOnClient(client -> {
             client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
             client.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
@@ -901,9 +907,28 @@ public final class GoClientTest implements FabricClientGameTest {
         });
         use(context, gomoku, GoBoard.HEIGHT);
         context.waitFor(client -> client.level.getBlockEntity(gomoku) instanceof GoGomoku game
-            && game.stoneAt(GoGomoku.POINTS / 2) == 5 && game.turn() == GoGame.WHITE);
-        context.waitTicks(10);
+            && game.stoneAt(GoGomoku.POINTS / 2) == black && game.turn() == GoGame.WHITE
+            && dev.mcgogame.client.GoPlayerPlacement.placing(client.player, InteractionHand.MAIN_HAND));
+        context.waitTicks(19);
         context.takeScreenshot("go-compact-and-gomoku-boards");
+        context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+        use(context, gomoku, GoBoard.HEIGHT);
+        context.waitFor(client -> client.level.getBlockEntity(gomoku) instanceof GoGomoku game
+            && game.stoneAt(GoGomoku.POINTS / 2) == 0 && client.player.getMainHandItem().is(single)
+            && client.getEntityRenderDispatcher().extractEntity(client.player, 0) instanceof GoAvatarPose pose
+            && pose.mcgogame$placement() != null);
+        context.takeScreenshot("gomoku-third-person-pickup");
+        context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        context.waitTicks(20);
+        use(context, gomoku, GoBoard.HEIGHT);
+        context.waitFor(client -> client.level.getBlockEntity(gomoku) instanceof GoGomoku game
+            && game.stoneAt(GoGomoku.POINTS / 2) == black);
+        world.getServer().runOnServer(server -> server.getPlayerList().getPlayers().getFirst()
+            .setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(McGo.CLEANER)));
+        context.waitFor(client -> client.player.getMainHandItem().is(McGo.CLEANER));
+        use(context, gomoku, GoBoard.HEIGHT);
+        context.waitFor(client -> client.level.getBlockEntity(gomoku) instanceof GoGomoku game
+            && game.stoneAt(GoGomoku.POINTS / 2) == 0 && game.turn() == GoGame.BLACK);
     }
 
     private static void use(ClientGameTestContext context, BlockPos pos, double height) {

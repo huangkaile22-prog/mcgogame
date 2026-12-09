@@ -1,6 +1,5 @@
 package dev.mcgogame.client;
 
-import dev.mcgogame.GoBoard;
 import dev.mcgogame.GoBowl;
 import dev.mcgogame.GoBowlTake;
 import dev.mcgogame.GoElderDialogue;
@@ -18,21 +17,11 @@ import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 
 public final class GoClient implements ClientModInitializer {
-    public static GoBoard clickedBoard;
-    public static net.minecraft.world.InteractionHand clickedHand;
-
-    public static boolean placing(net.minecraft.world.entity.player.Player player) {
-        if (clickedBoard == null || clickedBoard.isRemoved() || clickedBoard.getLevel() != player.level()
-            || !player.getUUID().equals(clickedBoard.lastPlayer()) || clickedBoard.animatedPoint() < 0) return false;
-        long age = player.level().getGameTime() - clickedBoard.moveTime();
-        return age >= 0 && age < GoBoard.ANIMATION_TICKS;
-    }
-
     @Override
     public void onInitializeClient() {
         BlockEntityRenderers.register(McGo.ROBOT, GoRobotRenderer::new);
         BlockEntityRenderers.register(McGo.DISPLAY, GoDisplayRenderer::new);
-        BlockEntityRenderers.register(McGo.GOMOKU, GoGomokuRenderer::new);
+        BlockEntityRenderers.register(McGo.GOMOKU, GoBoardRenderer::new);
         BlockEntityRenderers.register(McGo.BOARD, GoBoardRenderer::new);
         BlockEntityRenderers.register(McGo.BOWL, GoBowlRenderer::new);
         EntityRenderers.register(McGo.ELDER, GoElderRenderer::new);
@@ -59,11 +48,6 @@ public final class GoClient implements ClientModInitializer {
             context.client().setScreen(new GoKifuScreen(view.recording())));
         net.minecraft.client.gui.screens.MenuScreens.register(McGo.RECORDER_MENU, GoRecorderScreen::new);
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            if (level.isClientSide() && McGo.stone(player.getItemInHand(hand)) != 0
-                && dev.mcgogame.GoFurniture.boardAt(level, hit.getBlockPos()) instanceof GoBoard board) {
-                clickedBoard = board;
-                clickedHand = hand;
-            }
             if (level.isClientSide() && !player.isSpectator() && player.isShiftKeyDown()
                 && hand == net.minecraft.world.InteractionHand.MAIN_HAND
                 && level.getBlockEntity(hit.getBlockPos()) instanceof GoBowl) {

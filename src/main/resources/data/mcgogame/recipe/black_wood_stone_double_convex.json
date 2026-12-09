@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "mcgogame:black_wood_stone",
+  "result": {
+    "id": "mcgogame:black_wood_stone_double_convex",
+    "count": 1
+  }
+}

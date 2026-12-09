@@ -1,0 +1,7 @@
+{
+  "parent": "mcgogame:item/go_stone_double_convex_base",
+  "textures": {
+    "particle": "minecraft:block/smooth_stone",
+    "body": "minecraft:block/smooth_stone"
+  }
+}

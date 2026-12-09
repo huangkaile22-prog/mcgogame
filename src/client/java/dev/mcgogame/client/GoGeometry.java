@@ -88,7 +88,7 @@ public final class GoGeometry {
         return new Vec3(right ? .18 : -.18, -.15, -.42);
     }
 
-    static void ring(PoseStack pose, SubmitNodeCollector queue, Vec3 center, int color, int span) {
+    static void ring(PoseStack pose, SubmitNodeCollector queue, Vec3 center, int color, float span) {
         queue.submitCustomGeometry(pose, RenderTypes.debugQuads(), (transform, vertices) -> {
             for (int side = 0; side < 16; side++) {
                 double a = side * Math.PI / 8;
@@ -101,7 +101,7 @@ public final class GoGeometry {
         });
     }
 
-    static void lastMoveMarker(PoseStack pose, SubmitNodeCollector queue, Vec3 center, int span) {
+    static void lastMoveMarker(PoseStack pose, SubmitNodeCollector queue, Vec3 center, float span) {
         // The same vanilla entity layer as the spectator display remains visible under shader packs.
         diamondMarker(pose, queue, center, .015 * span, 0xff302218, 0xffffcf58);
     }

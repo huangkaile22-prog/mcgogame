@@ -5,6 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -37,18 +39,28 @@ final class GoGomokuBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level world, BlockPos pos,
                                           Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!(world.getBlockEntity(pos) instanceof GoGomoku board)) return InteractionResult.PASS;
+        if (stack.is(McGo.CLEANER)) {
+            if (world instanceof ServerLevel server) {
+                board.reset(server);
+                GoFurniture.sound(world, pos, SoundEvents.BRUSH_GENERIC);
+                GoFurniture.message(player, "gomoku_black_turn");
+            }
+            return InteractionResult.SUCCESS;
+        }
         if (stack.isEmpty()) return InteractionResult.TRY_WITH_EMPTY_HAND;
         byte stone = McGo.stone(stack);
-        if (stone == 0 || !(world.getBlockEntity(pos) instanceof GoGomoku board)) return InteractionResult.PASS;
+        if (stone == 0 || hit.getDirection() != Direction.UP) return InteractionResult.PASS;
         if (player instanceof ServerPlayer serverPlayer) {
-            int x = GoBoard.snap(hit.getLocation().x - pos.getX(), GoGomoku.SIZE);
-            int z = GoBoard.snap(hit.getLocation().z - pos.getZ(), GoGomoku.SIZE);
+            int point = board.point(hit.getLocation());
             if (board.finished()) {
                 GoFurniture.message(serverPlayer, "gomoku_finished");
             } else if (GoGame.color(stone) != board.turn()) {
                 GoFurniture.message(serverPlayer, turnMessage(board.turn()));
-            } else if (board.place(x + z * GoGomoku.SIZE, stone)) {
+            } else if (board.place(point, stone)) {
                 stack.shrink(1);
+                serverPlayer.swing(hand, true);
+                GoStonePlacement.send(serverPlayer, board, point, stone, hand, false);
                 if (board.finished()) {
                     String result = switch (board.winner()) {
                         case GoGame.BLACK -> "gomoku_black_wins";
@@ -69,12 +81,22 @@ final class GoGomokuBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos,
                                                Player player, BlockHitResult hit) {
-        if (!(world.getBlockEntity(pos) instanceof GoGomoku board)) return InteractionResult.PASS;
+        if (!(world.getBlockEntity(pos) instanceof GoGomoku board) || !player.getMainHandItem().isEmpty()
+            || McGo.stone(player.getOffhandItem()) != 0) return InteractionResult.PASS;
         if (player instanceof ServerPlayer serverPlayer) {
             if (board.finished() && player.isShiftKeyDown() && world instanceof ServerLevel server) {
                 board.reset(server);
                 GoFurniture.message(serverPlayer, "gomoku_black_turn");
-            } else GoFurniture.message(serverPlayer, board.finished() ? "gomoku_finished" : turnMessage(board.turn()));
+            } else {
+                int point = board.point(hit.getLocation());
+                byte stone = hit.getDirection() == Direction.UP ? board.take(point) : 0;
+                if (stone != 0) {
+                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(McGo.stoneItem(stone)));
+                    GoPickup.animate(serverPlayer, board.surface(point, GoBoard.HEIGHT + .013), stone, board.stoneScale());
+                    GoStonePlacement.send(serverPlayer, board, point, stone, InteractionHand.MAIN_HAND, true);
+                }
+                GoFurniture.message(serverPlayer, board.finished() ? "gomoku_finished" : turnMessage(board.turn()));
+            }
         }
         return InteractionResult.SUCCESS;
     }

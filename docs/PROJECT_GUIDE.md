@@ -1,6 +1,6 @@
 # Minecraft 围棋 · 项目代码与逻辑手册
 
-这份手册对应源码 `0.5.8`。交接时先读 [AGENTS.md](../AGENTS.md)，玩法与合成见 [README.md](../README.md)。行为细节以对应源文件为准。
+这份手册对应源码 `0.5.9`。交接时先读 [AGENTS.md](../AGENTS.md)，玩法与合成见 [README.md](../README.md)。行为细节以对应源文件为准。
 
 ## 目录
 
@@ -37,7 +37,7 @@
 
 ### 盘面数据和规则
 
-[`GoGame`](../src/main/java/dev/mcgogame/GoGame.java) 是独立的围棋规则对象。支持 9、13、19 路，行主序索引为 `x + z * size`。实体由方块变种取得路数，棋谱用可选的 `size` 字段记录，旧棋谱按 19 路读取。`0` 是空点，`1…10` 保存五种材质各自的黑白棋子，`color(byte)` 把材质索引还原为棋色。显示、物品掉落和棋谱沿用原材质，气、提子和重复判定只看棋色。
+[`GoGame`](../src/main/java/dev/mcgogame/GoGame.java) 是独立的围棋规则对象。支持 9、13、19 路，行主序索引为 `x + z * size`。实体由方块变种取得路数，棋谱用可选的 `size` 字段记录，旧棋谱按 19 路读取。`0` 是空点，`1…10` 保留常规棋子的旧编号，`11…20` 对应单面凸，`21…30` 对应双面凸，每种形状按五种材质和黑白成对排列。通过 `color(byte)` 取得棋色。掉落、棋盒和棋谱保留材质与形状，气、提子和重复判定只看棋色。棋谱的旧落子码保持原有 11 步长，新棋型使用独立码段。
 
 1. `preview()` 与 `play()` 共用规则入口，前者在副本上计算。校验棋色和落点，按正交相邻搜索棋块和气。先提走无气的对方棋块，再检查己方棋块是否无气。
 2. 重复键将每点压成两位棋色并附上下一手棋色。已出现的键会返回 `REPEAT`，材质替换不会绕过判定。
@@ -65,7 +65,7 @@
 | 轮下铃 | [`GoTurnBell`](../src/main/java/dev/mcgogame/GoTurnBell.java) 使用 `white_turn` 切换灯色、响铃并公告。阿尔法狗用 `setTurn()` 更新附近铃的状态 |
 | 猜先器 | [`GoNigiriBlock`](../src/main/java/dev/mcgogame/GoNigiriBlock.java) 和 [`GoNigiri`](../src/main/java/dev/mcgogame/GoNigiri.java) 保存第一人的 UUID。不同的在线玩家完成随机分配后公告黑白和先手，等待灯复位。首位玩家潜行点击可撤销 |
 | 指导棒 | [`GoGuideStick`](../src/main/java/dev/mcgogame/GoGuideStick.java) 使用原版“正在使用物品”状态。[`GoGuideRender`](../src/client/java/dev/mcgogame/client/GoGuideRender.java) 从玩家朝向渲染最多 5 格的杆身，旁观者也能看到 |
-| 五子棋 | [`GoGomokuBlock`](../src/main/java/dev/mcgogame/GoGomokuBlock.java) 接收右键，[`GoGomoku`](../src/main/java/dev/mcgogame/GoGomoku.java) 单独保存 15 路盘面、轮次和胜者，同步给客户端。黑先且双方交替，连五即胜。它有独立的实体类型，因此围棋工具不会定位到五子棋盘 |
+| 五子棋 | [`GoGomokuBlock`](../src/main/java/dev/mcgogame/GoGomokuBlock.java) 接收右键，[`GoGomoku`](../src/main/java/dev/mcgogame/GoGomoku.java) 单独保存 15 路盘面、轮次和胜者，同步给客户端。黑先且双方交替，连五即胜。空手可以拿起任意棋子，清盘器可清理盘面，数子和记录器仍只定位到围棋棋盘 |
 | 围棋折扇 | [`GoFan`](../src/main/java/dev/mcgogame/GoFan.java) 在副手对空使用时切换 `fan_active`。该数据组件随物品同步，通过 Avatar 渲染状态驱动副手摆动。本地第一人称在 `HeldStoneMixin` 中对扇子模型单独应用摆动。扇动无需占用原版持续使用状态，因此可以同时主手落子 |
 
 ## 数子与观战屏
@@ -89,7 +89,7 @@
 | 棋局保留器、棋局图 | `go_recorder`、`go_record` | 保存当前盘面。大棋盘按点击的分块切图，每格对应一张手持地图或展示框地图 |
 | 棋谱保留器、棋谱 | `go_kifu_recorder`、`go_kifu_paper` | 在棋盘任一格复制整局，写入的棋谱既有地图外观，又能右键打开逐手回放 |
 
-- [`GoKifu`](../src/main/java/dev/mcgogame/GoKifu.java) 是可持久化并网络同步的记录对象。字段 `initial`、`first_turn`、`initial_passes`、`moves` 和 `tile`。`0` 是虚手，`1` 是继续下棋，负数表示用 `-1 - point` 记录取子，落子是 `2 + point * PALETTE_SIZE + stone`。棋谱回放通过 `start()`、`replay()`、`lastPosition()` 复用规则对象。
+- [`GoKifu`](../src/main/java/dev/mcgogame/GoKifu.java) 是可持久化并网络同步的记录对象。字段 `initial`、`first_turn`、`initial_passes`、`moves`、`tile` 和 `size`。`0` 是虚手，`1` 是继续下棋，负数表示用 `-1 - point` 记录取子，落子码由 `GoKifu.placement()` 写入，`point()` 和 `stone()` 同时解码旧棋子和新棋型。棋谱回放通过 `start()`、`replay()`、`lastPosition()` 复用规则对象。
 - [`GoKifuMap`](../src/main/java/dev/mcgogame/GoKifuMap.java) 绘制 128×128 地图并创建原版地图数据，支持 2×2、3×3、5×5 分片。平面图的 `tile` 为 0 时代表整盘，分片范围分别为 1–4、5–13、14–38。
 - 记录器朝空右键打开服务端扩展菜单，纸槽只接收同类型空白载体，写入同时附加地图。菜单验证记录器仍在对应手上，关闭时归还纸槽内容。旧的已写入物品若缺地图数据，`GoKifuItem.inventoryTick()` 会补地图。
 - 完整棋谱右键由 [`GoKifuView`](../src/main/java/dev/mcgogame/GoKifuView.java) 送至 `GoKifuScreen`。棋局图用于看当时盘面，棋谱可以按步回放。
@@ -142,10 +142,10 @@
 
 | 功能 | 客户端入口与同步数据 |
 | --- | --- |
-| 棋盘、最后一步和死棋 | [`GoBoardRenderer`](../src/client/java/dev/mcgogame/client/GoBoardRenderer.java) 读取客户端 `GoBoard` 镜像，沿棋盘坐标绘制 3D 棋子、最后一手金标和棋魂提示 |
+| 棋盘、最后一步和死棋 | [`GoBoardRenderer`](../src/client/java/dev/mcgogame/client/GoBoardRenderer.java) 读取客户端盘面，沿 `GoStoneBoard` 的棋格间距缩放 3D 棋子。围棋盘同时绘制最后一手金标和棋魂提示 |
 | 准星提示 | [`GoCursor`](../src/client/java/dev/mcgogame/client/GoCursor.java) 通过 HUD 元素投影目标交叉点，读取预判和同步的禁劫位 |
-| 玩家第一人称 | `GoClient.clickedBoard` 和 `clickedHand` 追踪本地操作，`GoBoardRenderer` 绘制精确落点的手。`HeldStoneMixin` 和 `GoGeometry` 绘制持子与取子，`GoPickup` 为取子发送目标和材质 |
-| 玩家第三人称和旁观 | 服务端成功落子后由 `GoStonePlacement` 向操作者及实体追踪者发动作。`GoPlayerPlacement` 按玩家缓存动作约 15 刻，`GoAvatarPose` 与 `AvatarStateMixin` 共同承载姿态。`AvatarRendererMixin`、`PlayerModelMixin`、`LivingEntityRendererMixin` 隐去正在动画的原版手或手持物并提交自定义手。棋子约在第 8 刻显示于盘面 |
+| 玩家第一人称 | `GoPlayerPlacement` 接收服务端确认的落子，`GoBoardRenderer` 按落点与操作手绘制第一人称动画。`HeldStoneMixin` 和 `GoGeometry` 绘制持子与取子，`GoPickup` 为取子发送目标和材质 |
+| 玩家第三人称和旁观 | 围棋和五子棋在成功落子或取子后，由 `GoStonePlacement` 向操作者及实体追踪者发动作。`GoPlayerPlacement` 按玩家缓存动作约 15 刻，`GoAvatarPose` 与 `AvatarStateMixin` 共同承载姿态。`AvatarRendererMixin`、`PlayerModelMixin`、`LivingEntityRendererMixin` 隐去正在动画的原版手或手持物并提交自定义手。棋子约在第 8 刻显示于盘面 |
 | 棋手与机器人 | `GoElderRenderer` 读实体同步数据并绘制手和头顶对局信息。`GoRobotRenderer` 读方块实体更新里的机械臂目标，同步放子 |
 | 形状共用 | [`GoGeometry`](../src/client/java/dev/mcgogame/client/GoGeometry.java) 包含手臂、棋子夹持、取子、菱形和世界形状。`GoGrid` 为棋盘界面和观战屏提供网格绘制 |
 | 菜单与查看 | `GoReadingScreen` 数子、`GoKifuScreen` 回放、`GoRecorderScreen` 写入、`GoRobotScreen` 机器人、`GoElderScreen` 棋手交互 |
@@ -164,14 +164,14 @@
 | 服务端 → 客户端 | `robot_menu`、`elder_dialogue` | 告知当前 AI 对局面板及会话编号 |
 | 客户端 → 服务端 | `robot_control`、`elder_choice` | 提交 AI 菜单操作。服务端重新查对象、距离、适用会话与玩家权限 |
 | 客户端 → 服务端 | `announce_score`、`take_bowl` | 请求台式数子器广播、潜行批量取子。服务端自己查当前位置和盘面或库存 |
-| 服务端 → 客户端 | `pickup`、`stone_placement`、`spirit_hint` | 取子首人称动画、玩家落子给自己与旁观者、只有召唤者收到的棋魂推荐点 |
+| 服务端 → 客户端 | `pickup`、`stone_placement`、`spirit_hint` | 取子第一人称动画、玩家落子与取子的同步动作、只有召唤者收到的棋魂推荐点 |
 
 补充的常规同步路径包括 `GoBoard`、`GoBowl`、`GoRobot`、`GoDisplay` 的 BlockEntity update tag、方块状态（轮下铃、猜先灯、附魂棋盘亮灯）以及棋手和棋魂的实体追踪。记录器纸槽走原版容器同步。
 
 ### 存档索引
 
 - `GoBoard.saveAdditional()` 保存 `stones`、`dead`、`turn`、`phase`、`passes`、`confirmed`、`last_placed_point`、双方提子、`history`、`kifu` 与可选的 `hall_board`。读取没有棋谱的旧盘面时把当前棋形作为起始图。较老记录可从已有棋谱尝试恢复提子和最后落点。
-- `GoBoard.getUpdateTag()` 只送可见盘面、轮次等当前数据及动画上下文，再附两种棋色的禁劫点位图 `repeats`。完整历史和棋谱来自服务端持久化与独立棋谱操作。客户端测试用可见棋色和最后一手验证落子。
+- `GoBoard.getUpdateTag()` 发送可见盘面、轮次等当前数据，再附两种棋色的禁劫点位图 `repeats`。完整历史和棋谱来自服务端持久化与独立棋谱操作。客户端测试用可见棋色和最后一手验证落子。
 - 棋盒保存 `stones`，观战屏锚点保存 `source`、`width`、`height` 与上次读数。猜先器保存 `first_player`。附魂棋盘保存 `spirit`，魂体保存 `kind`、`owner` 和 `home`。棋手存档保存 `go_rank`、`go_hall_member` 和 `ready_at`。
 - 棋手和阿尔法狗的会话引用、后台 Future 及动画计划属于运行中状态。重开世界后，盘面、棋手段位和休息期等持久化数据会恢复，AI 对局需要重新开启。会话协议字段调整时，兼顾旧界面和正在变更的会话。
 - 注册的数据组件 `mcgogame:kifu`、`mcgogame:display_source`、`mcgogame:director_selection`、`mcgogame:fan_active` 各自定义磁盘 Codec 和网络 StreamCodec。存档兼容同时涉及数据组件和原版地图存储。
@@ -218,7 +218,7 @@ $env:GRADLE_USER_HOME = (Resolve-Path .toolchain/gradle-cache).Path
 | [`src/gametest/resources/fabric.mod.json`](../src/gametest/resources/fabric.mod.json) | 测试模组入口列表 |
 
 - `build` 含服务端 GameTest，并在 `build/libs` 输出对应版本 JAR。`runClientGameTest` 会打开游戏窗口、运行脚本并保存截图。服务端日志位于 `build/run/gameTest/logs/`，客户端日志和截图分别在 `build/run/clientGameTest/logs/` 与 `build/run/clientGameTest/screenshots/`。
-- 当前发布文件为 `build/libs/mcgogame-0.5.8.jar`。
+- 当前发布文件为 `build/libs/mcgogame-0.5.9.jar`。
 - 本机提供 `.toolchain/shader-test.init.gradle` 和 `.toolchain/shader-test/` 作为可选的 Iris/光影环境。日常规则验证可先用默认客户端。
 - 看不到棋子、菱形或人物动作时，依次检查服务端提交、方块实体/负载或实体追踪、客户端数据接收、渲染坐标、渲染层和可见时段。多格棋盘可先核对锚点与朝向。
 - 棋魂或困难 AI 提示无结果时，核对服务器的引擎与权重是否同处一个配置目录、系统架构、可执行权限、KataGo 日志及当前落点是否合法。棋魂在分析期间盘面变化时需要重新请教。

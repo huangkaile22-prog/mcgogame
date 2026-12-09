@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -15,7 +16,7 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
-public final class GoGomoku extends BlockEntity {
+public final class GoGomoku extends BlockEntity implements GoStoneBoard {
     public static final int SIZE = 15;
     public static final int POINTS = SIZE * SIZE;
     private static final int[][] AXES = {{1, 0}, {0, 1}, {1, 1}, {1, -1}};
@@ -27,6 +28,21 @@ public final class GoGomoku extends BlockEntity {
 
     GoGomoku(BlockPos pos, BlockState state) { super(McGo.GOMOKU, pos, state); }
 
+    @Override
+    public int roads() { return SIZE; }
+
+    @Override
+    public Vec3 surface(int point, double height) {
+        return Vec3.atLowerCornerOf(worldPosition).add(GoBoard.x(point, SIZE), height, GoBoard.z(point, SIZE));
+    }
+
+    int point(Vec3 hit) {
+        int x = GoBoard.snap(hit.x - worldPosition.getX(), SIZE);
+        int z = GoBoard.snap(hit.z - worldPosition.getZ(), SIZE);
+        return x + z * SIZE;
+    }
+
+    @Override
     public byte stoneAt(int point) { return stones[point]; }
     public int turn() { return turn; }
     public int winner() { return winner; }
@@ -37,22 +53,44 @@ public final class GoGomoku extends BlockEntity {
             || stone <= 0 || stone >= GoGame.PALETTE_SIZE || GoGame.color(stone) != turn) return false;
         stones[point] = stone;
         occupied++;
-        int x = point % SIZE, z = point / SIZE;
-        for (int[] axis : AXES) {
-            if (1 + count(x, z, axis[0], axis[1]) + count(x, z, -axis[0], -axis[1]) >= 5) {
-                winner = turn;
-                break;
-            }
-        }
+        if (hasFive(point, turn)) winner = turn;
         turn = GoGame.opposite(turn);
         sync();
         return true;
     }
 
-    private int count(int x, int z, int dx, int dz) {
+    byte take(int point) {
+        byte stone = stones[point];
+        if (stone == 0) return 0;
+        stones[point] = 0;
+        occupied--;
+        turn = occupied == 0 ? GoGame.BLACK : GoGame.color(stone);
+        if (winner == GoGame.color(stone)) {
+            int winningColor = winner;
+            winner = 0;
+            for (int i = 0; i < POINTS; i++) {
+                if (GoGame.color(stones[i]) == winningColor && hasFive(i, winningColor)) {
+                    winner = winningColor;
+                    break;
+                }
+            }
+        }
+        sync();
+        return stone;
+    }
+
+    private boolean hasFive(int point, int color) {
+        int x = point % SIZE, z = point / SIZE;
+        for (int[] axis : AXES) {
+            if (1 + count(x, z, axis[0], axis[1], color) + count(x, z, -axis[0], -axis[1], color) >= 5) return true;
+        }
+        return false;
+    }
+
+    private int count(int x, int z, int dx, int dz, int color) {
         int length = 0;
         for (x += dx, z += dz; x >= 0 && x < SIZE && z >= 0 && z < SIZE; x += dx, z += dz) {
-            if (GoGame.color(stones[x + z * SIZE]) != turn) break;
+            if (GoGame.color(stones[x + z * SIZE]) != color) break;
             length++;
         }
         return length;

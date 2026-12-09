@@ -46,6 +46,7 @@ final class GoElderRenderer extends HumanoidMobRenderer<GoElder, GoElderRenderer
         GoBoardRenderer.Hand hand;
         final ItemStackRenderState stone = new ItemStackRenderState();
         float stoneScale;
+        float stoneWidth;
         Component side, opponent;
     }
 
@@ -106,7 +107,7 @@ final class GoElderRenderer extends HumanoidMobRenderer<GoElder, GoElderRenderer
         int point = npc.animationPoint();
         if (point < 0 || age < 0 || age >= GoElder.PLACE_ANIMATION_TICKS) return;
         GoBoard board = GoFurniture.boardAt(npc.level(), npc.animationBoard());
-        if (board == null) return;
+        if (board == null || point >= board.points()) return;
 
         Vec3 forward = Vec3.directionFromRotation(0, state.bodyRot);
         Vec3 right = new Vec3(-forward.z, 0, forward.x);
@@ -127,7 +128,8 @@ final class GoElderRenderer extends HumanoidMobRenderer<GoElder, GoElderRenderer
         state.carrying = age < release && color != 0;
         state.hand = new GoBoardRenderer.Hand(shoulder, grip, TEXTURE, color, state.carrying ? .14f : .9f, true);
         if (state.carrying) {
-            state.stoneScale = .042f * board.span();
+            state.stoneScale = board.stoneScale();
+            state.stoneWidth = state.stoneScale * board.span();
             items.updateForTopItem(state.stone, new ItemStack(McGo.stoneItem(color)),
                 ItemDisplayContext.NONE, npc.level(), npc, 0);
         }
@@ -150,7 +152,7 @@ final class GoElderRenderer extends HumanoidMobRenderer<GoElder, GoElderRenderer
             Vec3 grip = state.hand.grip();
             pose.pushPose();
             pose.translate(grip.x, grip.y, grip.z);
-            pose.scale(state.stoneScale, state.stoneScale, state.stoneScale);
+            pose.scale(state.stoneWidth, state.stoneScale, state.stoneWidth);
             state.stone.submit(pose, queue, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             pose.popPose();
         }

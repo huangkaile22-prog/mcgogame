@@ -33,6 +33,7 @@ public final class McGo implements ModInitializer {
         "cherry", "pale_oak", "bamboo", "crimson", "warped"
     };
     private static final String[] MATERIALS = {"wood", "stone", "diamond", "iron", "gold"};
+    private static final String[] STONE_SHAPES = {"", "_single_convex", "_double_convex"};
     private static final Item[] STONES = new Item[GoGame.PALETTE_SIZE];
     public static Block CUSHION;
     public static BlockEntityType<GoRobot> ROBOT;
@@ -89,10 +90,13 @@ public final class McGo implements ModInitializer {
             EntityType.Builder.<GoSeat>of(GoSeat::new, MobCategory.MISC)
                 .sized(0.1f, 0.1f).clientTrackingRange(6).updateInterval(2)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("seat"))));
-        for (int material = 0; material < MATERIALS.length; material++) {
-            for (int color = 1; color <= 2; color++) {
-                String name = (color == 1 ? "black_" : "white_") + MATERIALS[material] + "_stone";
-                STONES[material * 2 + color] = registerItem(name, new Item(itemProperties(name).stacksTo(64)));
+        for (int shape = 0; shape < STONE_SHAPES.length; shape++) {
+            for (int material = 0; material < MATERIALS.length; material++) {
+                for (int color = GoGame.BLACK; color <= GoGame.WHITE; color++) {
+                    String name = (color == GoGame.BLACK ? "black_" : "white_") + MATERIALS[material] + "_stone" + STONE_SHAPES[shape];
+                    int id = (shape * MATERIALS.length + material) * 2 + color;
+                    STONES[id] = registerItem(name, new Item(itemProperties(name).stacksTo(64)));
+                }
             }
         }
         String counter = "go_counter";

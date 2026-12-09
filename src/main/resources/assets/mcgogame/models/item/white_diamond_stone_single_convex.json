@@ -1,0 +1,7 @@
+{
+  "parent": "mcgogame:item/go_stone_single_convex_base",
+  "textures": {
+    "particle": "minecraft:block/sea_lantern",
+    "body": "minecraft:block/sea_lantern"
+  }
+}

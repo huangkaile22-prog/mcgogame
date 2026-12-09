@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "mcgogame:white_stone_stone",
+  "result": {
+    "id": "mcgogame:white_stone_stone_double_convex",
+    "count": 1
+  }
+}

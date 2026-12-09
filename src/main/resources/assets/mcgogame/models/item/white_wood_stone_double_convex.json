@@ -1,0 +1,7 @@
+{
+  "parent": "mcgogame:item/go_stone_double_convex_base",
+  "textures": {
+    "particle": "minecraft:block/birch_planks",
+    "body": "minecraft:block/birch_planks"
+  }
+}

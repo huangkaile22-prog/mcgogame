@@ -14,7 +14,7 @@ public final class GoGame {
     public static final int POINTS = SIZE * SIZE;
     public static final int BLACK = 1;
     public static final int WHITE = 2;
-    public static final int PALETTE_SIZE = 11;
+    public static final int PALETTE_SIZE = 31;
 
     private static final int[][] NEIGHBORS_9 = buildNeighbors(9);
     private static final int[][] NEIGHBORS_13 = buildNeighbors(13);
@@ -182,7 +182,7 @@ public final class GoGame {
             turn = nextTurn;
             passes = 0;
             lastPlacedPoint = point;
-            moves.add(2 + point * PALETTE_SIZE + stone);
+            moves.add(GoKifu.placement(point, stone));
         }
         return new Move(null, List.copyOf(captured));
     }
@@ -353,7 +353,7 @@ public final class GoGame {
         moves.addAll(recording.moves());
         int latest = -1;
         for (int entry : moves) {
-            if (entry >= 2) latest = (entry - 2) / PALETTE_SIZE;
+            if (entry >= 2) latest = GoKifu.point(entry);
             else if (entry < 0 && entry == -1 - latest) latest = -1;
         }
         restoreLastPlacedPoint(latest);

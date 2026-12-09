@@ -339,7 +339,7 @@ public class GoFurniture extends Block implements EntityBlock {
         }
     }
 
-    private static void sound(Level world, BlockPos pos, net.minecraft.sounds.SoundEvent event) {
+    static void sound(Level world, BlockPos pos, net.minecraft.sounds.SoundEvent event) {
         world.playSound(null, pos, event, SoundSource.BLOCKS, .4f, 1.3f);
     }
 

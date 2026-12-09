@@ -1,0 +1,7 @@
+{
+  "parent": "mcgogame:item/go_stone_single_convex_base",
+  "textures": {
+    "body": "minecraft:block/gilded_blackstone",
+    "particle": "minecraft:block/gilded_blackstone"
+  }
+}
