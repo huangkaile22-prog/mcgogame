@@ -19,23 +19,23 @@ final class GoKifuMap {
     private GoKifuMap() {}
 
     static GoKifu snapshot(GoGame game, int tile) {
-        if (tile == 0) return new GoKifu(game.boardData(), game.turn(), 0, List.of());
+        if (tile == 0) return new GoKifu(game.boardData(), game.turn(), 0, List.of(), 0, game.size());
         return quarter(game, tile);
     }
 
     static GoKifu quarter(GoGame game, int tile) {
         int left = offsetX(tile), top = offsetZ(tile);
-        byte[] stones = new byte[GoGame.POINTS];
+        byte[] stones = new byte[game.points()];
         int radius = 3 * span(tile);
         for (int p = 0; p < stones.length; p++) {
-            int x = pixel(GoBoard.x(p), span(tile) * MAP_SIZE);
-            int z = pixel(GoBoard.z(p), span(tile) * MAP_SIZE);
+            int x = pixel(GoBoard.x(p, game.size()), span(tile) * MAP_SIZE);
+            int z = pixel(GoBoard.z(p, game.size()), span(tile) * MAP_SIZE);
             // Both adjacent tiles need the visible edge of a stone drawn over a seam.
             if (x + radius >= left && x - radius < left + MAP_SIZE && z + radius >= top && z - radius < top + MAP_SIZE) {
                 stones[p] = game.at(p);
             }
         }
-        return new GoKifu(Base64.getEncoder().encodeToString(stones), game.turn(), 0, List.of(), tile);
+        return new GoKifu(Base64.getEncoder().encodeToString(stones), game.turn(), 0, List.of(), tile, game.size());
     }
 
     static void attach(ServerLevel world, ItemStack stack, GoKifu record) {
@@ -63,8 +63,8 @@ final class GoKifuMap {
             }
         }
         int low = pixel(GoBoard.MARGIN, size), high = pixel(1 - GoBoard.MARGIN, size);
-        for (int i = 0; i < GoGame.SIZE; i++) {
-            int line = pixel(GoBoard.x(i), size);
+        for (int i = 0; i < board.size(); i++) {
+            int line = pixel(GoBoard.x(i, board.size()), size);
             for (int n = low; n <= high; n++) {
                 plot(image, line - left, n - top, LINE);
                 plot(image, n - left, line - top, LINE);
@@ -74,17 +74,18 @@ final class GoKifuMap {
                 }
             }
         }
-        for (int z = 3; z <= 15; z += 6) {
-            for (int x = 3; x <= 15; x += 6) {
-                int point = x + z * GoGame.SIZE;
-                disk(image, pixel(GoBoard.x(point), size) - left, pixel(GoBoard.z(point), size) - top,
+        for (int z = 0; z < board.size(); z++) {
+            for (int x = 0; x < board.size(); x++) {
+                if (!GoGame.isStar(x, z, board.size())) continue;
+                int point = x + z * board.size();
+                disk(image, pixel(GoBoard.x(point, board.size()), size) - left, pixel(GoBoard.z(point, board.size()), size) - top,
                     tile == 0 ? 1 : 2, LINE);
             }
         }
-        for (int point = 0; point < GoGame.POINTS; point++) {
+        for (int point = 0; point < board.points(); point++) {
             int color = GoGame.color(board.at(point));
-            if (color != 0) disk(image, pixel(GoBoard.x(point), size) - left,
-                pixel(GoBoard.z(point), size) - top, 3 * span(tile), color == GoGame.BLACK ? BLACK : WHITE);
+            if (color != 0) disk(image, pixel(GoBoard.x(point, board.size()), size) - left,
+                pixel(GoBoard.z(point, board.size()), size) - top, 3 * span(tile), color == GoGame.BLACK ? BLACK : WHITE);
         }
         return image;
     }

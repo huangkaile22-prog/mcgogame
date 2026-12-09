@@ -27,7 +27,7 @@ abstract class HeldStoneMixin {
                                   ItemDisplayContext display, PoseStack pose, SubmitNodeCollector queue, int light,
                                   Operation<Void> original, AbstractClientPlayer avatar, float partialTick, float pitch,
                                   InteractionHand hand) {
-        if (hand != InteractionHand.OFF_HAND || !stack.is(McGo.FOLDING_FAN) || !stack.has(McGo.FAN_ACTIVE)) {
+        if (hand != InteractionHand.OFF_HAND || !(stack.getItem() instanceof dev.mcgogame.GoFan) || !stack.has(McGo.FAN_ACTIVE)) {
             original.call(renderer, player, stack, display, pose, queue, light);
             return;
         }

@@ -50,7 +50,7 @@ final class GoElderAi {
     }
 
     private static List<Candidate> candidates(GoGame game, int color, int limit) {
-        double[] reasons = new double[GoGame.POINTS];
+        double[] reasons = new double[game.points()];
         List<StoneGroup> groups = groups(game);
         for (StoneGroup info : groups) {
             int liberties = info.group().liberties().cardinality();
@@ -63,19 +63,19 @@ final class GoElderAi {
             }
         }
         List<Candidate> ranked = new ArrayList<>();
-        for (int point = 0; point < GoGame.POINTS; point++) {
+        for (int point = 0; point < game.points(); point++) {
             if (game.at(point) != 0 || isEye(game, point, color)) continue;
-            int column = point % GoGame.SIZE, row = point / GoGame.SIZE;
-            int x = Math.min(column, GoGame.SIZE - 1 - column);
-            int y = Math.min(row, GoGame.SIZE - 1 - row);
+            int column = point % game.size(), row = point / game.size();
+            int x = Math.min(column, game.size() - 1 - column);
+            int y = Math.min(row, game.size() - 1 - row);
             double opening = 2.6 - Math.abs(3 - Math.min(x, y)) * .65 - Math.max(0, Math.max(x, y) - 3) * .23;
             int own = 0, enemy = 0;
             for (int dz = -3; dz <= 3; dz++) {
                 for (int dx = -3; dx <= 3; dx++) {
                     if (Math.abs(dx) + Math.abs(dz) > 3) continue;
                     int nx = column + dx, nz = row + dz;
-                    if (nx < 0 || nx >= GoGame.SIZE || nz < 0 || nz >= GoGame.SIZE) continue;
-                    int nearest = GoGame.color(game.at(nx + nz * GoGame.SIZE));
+                    if (nx < 0 || nx >= game.size() || nz < 0 || nz >= game.size()) continue;
+                    int nearest = GoGame.color(game.at(nx + nz * game.size()));
                     if (nearest == color) own++;
                     else if (nearest != 0) enemy++;
                 }
@@ -94,24 +94,24 @@ final class GoElderAi {
     }
 
     private static boolean isEye(GoGame game, int point, int color) {
-        int[] neighbors = GoGame.neighbors(point);
+        int[] neighbors = game.neighbors(point);
         for (int neighbor : neighbors) if (GoGame.color(game.at(neighbor)) != color) return false;
         int hostileDiagonals = 0;
-        int x = point % GoGame.SIZE, z = point / GoGame.SIZE;
+        int x = point % game.size(), z = point / game.size();
         for (int dx : new int[] {-1, 1}) {
             for (int dz : new int[] {-1, 1}) {
                 int nx = x + dx, nz = z + dz;
-                if (nx >= 0 && nx < GoGame.SIZE && nz >= 0 && nz < GoGame.SIZE
-                    && GoGame.color(game.at(nx + nz * GoGame.SIZE)) == GoGame.opposite(color)) hostileDiagonals++;
+                if (nx >= 0 && nx < game.size() && nz >= 0 && nz < game.size()
+                    && GoGame.color(game.at(nx + nz * game.size())) == GoGame.opposite(color)) hostileDiagonals++;
             }
         }
         return hostileDiagonals <= (neighbors.length == 4 ? 1 : 0);
     }
 
     private static List<StoneGroup> groups(GoGame game) {
-        BitSet seen = new BitSet(GoGame.POINTS);
+        BitSet seen = new BitSet(game.points());
         List<StoneGroup> groups = new ArrayList<>();
-        for (int point = 0; point < GoGame.POINTS; point++) {
+        for (int point = 0; point < game.points(); point++) {
             if (seen.get(point) || game.at(point) == 0) continue;
             GoGame.Group group = game.groupAt(point);
             for (int member : group.members()) seen.set(member);

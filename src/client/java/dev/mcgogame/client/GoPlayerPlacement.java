@@ -52,7 +52,7 @@ public final class GoPlayerPlacement {
             if (!action.board().equals(board.getBlockPos()) || level.getGameTime() + partialTick - move.started() >= GoBoard.RELEASE_TICK
                 || !(level.getEntity(action.playerId()) instanceof Avatar avatar) || avatar.isInvisible() || avatar.isSpectator()
                 || (avatar == client.player && client.options.getCameraType().isFirstPerson())) continue;
-            if (board.game().at(action.point()) == action.stone()) hidden.set(action.point());
+            if (action.point() < board.game().points() && board.game().at(action.point()) == action.stone()) hidden.set(action.point());
         }
     }
 
@@ -81,6 +81,7 @@ public final class GoPlayerPlacement {
         if (age < 0 || age >= GoBoard.ANIMATION_TICKS) return null;
 
         var action = move.action();
+        if (action.point() >= board.game().points()) return null;
         boolean right = (state.mainArm == HumanoidArm.RIGHT) == action.mainHand();
         Vec3 forward = Vec3.directionFromRotation(0, state.bodyRot);
         Vec3 side = new Vec3(-forward.z, 0, forward.x).scale(right ? .30 : -.30);

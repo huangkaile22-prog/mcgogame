@@ -48,10 +48,10 @@ final class GoRobotAi {
 
     static int easy(GoGame game, int color, long seed) {
         Random random = new Random(seed);
-        int[] options = new int[GoGame.POINTS];
+        int[] options = new int[game.points()];
         int count = 0;
         var territory = game.territory(true);
-        for (int point = 0; point < GoGame.POINTS; point++) {
+        for (int point = 0; point < game.points(); point++) {
             if (territory.ownerAt(point) != color && game.preview(point, (byte) color, color).accepted()) {
                 options[count++] = point;
             }

@@ -38,6 +38,8 @@ public final class McGo implements ModInitializer {
     public static BlockEntityType<GoRobot> ROBOT;
     public static Item GUIDE_STICK;
     public static Item FOLDING_FAN;
+    public static BlockEntityType<GoGomoku> GOMOKU;
+    public static Block GOMOKU_BOARD;
     public static DataComponentType<net.minecraft.util.Unit> FAN_ACTIVE;
     public static Item MATCH_DIRECTOR;
     public static Block NIGIRI_BLOCK;
@@ -149,6 +151,11 @@ public final class McGo implements ModInitializer {
                 .networkSynchronized(net.minecraft.network.codec.StreamCodec.unit(net.minecraft.util.Unit.INSTANCE)).build());
         FOLDING_FAN = registerItem("go_folding_fan",
             new GoFan(itemProperties("go_folding_fan").stacksTo(1)));
+        Item skyFan = registerItem("go_sky_fan", new GoFan(itemProperties("go_sky_fan").stacksTo(1)));
+        Item cosmicFan = registerItem("go_cosmic_fan", new GoFan(itemProperties("go_cosmic_fan").stacksTo(1)));
+        GOMOKU_BOARD = register("gomoku_board", new GoGomokuBlock(woodProperties("gomoku_board")));
+        GOMOKU = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id("gomoku"),
+            FabricBlockEntityTypeBuilder.create(GoGomoku::new, GOMOKU_BOARD).build());
         DIRECTOR_SELECTION = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id("director_selection"),
             DataComponentType.<UUID>builder().persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC).build());
         MATCH_DIRECTOR = registerItem("go_match_director",
@@ -167,7 +174,9 @@ public final class McGo implements ModInitializer {
         tab("stones", java.util.Arrays.asList(STONES).subList(1, STONES.length));
         tab("bowls", bowls.stream().map(Block::asItem).toList());
         tab("tools", List.of(CUSHION.asItem(), CLEANER, station.asItem(), bell.asItem(), NIGIRI_BLOCK.asItem(), VIEWER, RECORDER, RECORD,
-            KIFU_RECORDER, KIFU_PAPER, DISPLAY_BLOCK.asItem(), linker, robot.asItem(), GUIDE_STICK, MATCH_DIRECTOR, FOLDING_FAN));
+            KIFU_RECORDER, KIFU_PAPER, DISPLAY_BLOCK.asItem(), linker, robot.asItem(), GUIDE_STICK, MATCH_DIRECTOR));
+        tab("fans", List.of(FOLDING_FAN, skyFan, cosmicFan));
+        tab("gomoku", List.of(GOMOKU_BOARD.asItem()));
         tab("players", players);
         tab("spirits", spiritBoards.stream().map(Block::asItem).toList());
         tab("headbands", bands);
@@ -230,14 +239,22 @@ public final class McGo implements ModInitializer {
         String[] names = {"_go_board", "_big_go_board", "_giant_go_board", "_grand_go_board", "_wall_go_board"};
         GoFurniture.Kind[] kinds = {GoFurniture.Kind.BOARD, GoFurniture.Kind.BIG_BOARD, GoFurniture.Kind.GIANT_BOARD,
             GoFurniture.Kind.GRAND_BOARD, GoFurniture.Kind.WALL_BOARD};
+        boolean metal = material.equals("diamond") || material.equals("gold") || material.equals("iron");
         for (int i = 0; i < names.length; i++) {
             String id = material + names[i];
-            boolean metal = material.equals("diamond") || material.equals("gold") || material.equals("iron");
             var properties = woodProperties(id);
             if (metal) properties.strength(3).sound(net.minecraft.world.level.block.SoundType.METAL);
             var block = kinds[i] == GoFurniture.Kind.GRAND_BOARD
                 ? new GoFurniture.Grand(properties) : new GoFurniture(properties, kinds[i]);
             boards.add(register(id, block));
+        }
+        for (int roads : new int[]{9, 13}) {
+            for (int i = 0; i < 2; i++) {
+                String id = material + "_" + roads + names[i];
+                var properties = woodProperties(id);
+                if (metal) properties.strength(3).sound(net.minecraft.world.level.block.SoundType.METAL);
+                boards.add(register(id, new GoFurniture(properties, kinds[i], roads)));
+            }
         }
     }
 

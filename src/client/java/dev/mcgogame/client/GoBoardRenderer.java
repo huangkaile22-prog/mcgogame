@@ -48,6 +48,7 @@ final class GoBoardRenderer implements BlockEntityRenderer<GoBoard, GoBoardRende
         int lastPlacedPoint = -1;
         GoSpiritHint hint;
         int span;
+        int roads;
         Direction face;
 
         State() {
@@ -76,10 +77,11 @@ final class GoBoardRenderer implements BlockEntityRenderer<GoBoard, GoBoardRende
         state.lastPlacedPoint = board.game().lastPlacedPoint();
         state.hint = GoSpiritHints.visible(board);
         state.span = board.span();
+        state.roads = board.game().size();
         state.face = board.face();
         state.showDead = board.game().phase() != GoGame.Phase.PLAY;
         Arrays.fill(state.stones, (byte) 0);
-        for (int point = 0; point < GoGame.POINTS; point++) {
+        for (int point = 0; point < state.roads * state.roads; point++) {
             state.stones[point] = board.game().at(point);
             state.dead[point] = board.game().dead(point);
         }
@@ -138,10 +140,10 @@ final class GoBoardRenderer implements BlockEntityRenderer<GoBoard, GoBoardRende
             pose.translate(-.5, 0, -.5);
             pose.mulPose(Axis.XP.rotationDegrees(90));
         }
-        for (int point = 0; point < GoGame.POINTS; point++) {
+        for (int point = 0; point < state.roads * state.roads; point++) {
             byte stone = state.stones[point];
             if (stone == 0 || state.hidden.get(point)) continue;
-            Vec3 base = at(point, state.span, GoBoard.HEIGHT + 0.0006);
+            Vec3 base = at(point, state.span, state.roads, GoBoard.HEIGHT + 0.0006);
             drawStone(state, pose, queue, stone, base);
             if (point == state.lastPlacedPoint) {
                 GoGeometry.lastMoveMarker(pose, queue, base.add(0, .022, 0), state.span);
@@ -151,7 +153,7 @@ final class GoBoardRenderer implements BlockEntityRenderer<GoBoard, GoBoardRende
             }
         }
         if (state.hint != null) {
-            Vec3 marker = at(state.hint.point(), state.span, GoBoard.HEIGHT + .012);
+            Vec3 marker = at(state.hint.point(), state.span, state.roads, GoBoard.HEIGHT + .012);
             GoGeometry.spiritMarker(pose, queue, marker, state.span, GoSpiritKind.byId(state.hint.kind()).tint());
         }
         pose.popPose();
@@ -161,8 +163,8 @@ final class GoBoardRenderer implements BlockEntityRenderer<GoBoard, GoBoardRende
         }
     }
 
-    private static Vec3 at(int point, int span, double height) {
-        return new Vec3(GoBoard.x(point) * span, height, GoBoard.z(point) * span);
+    private static Vec3 at(int point, int span, int roads, double height) {
+        return new Vec3(GoBoard.x(point, roads) * span, height, GoBoard.z(point, roads) * span);
     }
 
     private static void drawStone(State state, PoseStack pose, SubmitNodeCollector queue, byte stone, Vec3 base) {

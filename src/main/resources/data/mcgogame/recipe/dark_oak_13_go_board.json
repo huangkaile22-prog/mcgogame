@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "mcgogame:dark_oak_go_board",
+    "minecraft:stick"
+  ],
+  "result": {
+    "id": "mcgogame:dark_oak_13_go_board",
+    "count": 1
+  }
+}

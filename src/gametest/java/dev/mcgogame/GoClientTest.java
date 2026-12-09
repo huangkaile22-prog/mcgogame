@@ -180,6 +180,7 @@ public final class GoClientTest implements FabricClientGameTest {
             testFoldingFan(context, world, board.south(100), guest);
             testSpiritBoards(context, world, board.south(130), guest);
             world.getServer().runOnServer(server -> server.getPlayerList().remove(guest));
+            testCompactBoardsAndGomoku(context, world, board.south(145));
         }
     }
 
@@ -681,21 +682,23 @@ public final class GoClientTest implements FabricClientGameTest {
 
     private static void testFoldingFan(ClientGameTestContext context, TestSingleplayerContext world, BlockPos pos,
                                        net.minecraft.server.level.ServerPlayer guest) {
+        var localFan = BuiltInRegistries.ITEM.getValue(McGo.id("go_sky_fan"));
+        var guestFan = BuiltInRegistries.ITEM.getValue(McGo.id("go_cosmic_fan"));
         world.getServer().runOnServer(server -> {
             var player = server.getPlayerList().getPlayers().getFirst();
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(McGo.stoneItem((byte) GoGame.WHITE), 2));
-            player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(McGo.FOLDING_FAN));
+            player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(localFan));
             guest.teleportTo(pos.getX() + .5, pos.getY(), pos.getZ() - 1.5);
             guest.setYRot(-75);
             guest.setXRot(-15);
-            guest.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(McGo.FOLDING_FAN));
-            McGo.FOLDING_FAN.use(guest.level(), guest, InteractionHand.OFF_HAND);
+            guest.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(guestFan));
+            guestFan.use(guest.level(), guest, InteractionHand.OFF_HAND);
             if (!guest.getOffhandItem().has(McGo.FAN_ACTIVE))
                 throw new AssertionError("The remote player's air use must activate its fan");
             // The embedded connection is outside the normal network tick list.
             guest.doTick();
         });
-        context.waitFor(client -> client.player.getOffhandItem().is(McGo.FOLDING_FAN)
+        context.waitFor(client -> client.player.getOffhandItem().is(localFan)
             && McGo.stone(client.player.getMainHandItem()) == GoGame.WHITE && !client.player.isShiftKeyDown());
         context.runOnClient(client -> client.player.setXRot(-20));
         context.waitTicks(4);
@@ -861,6 +864,46 @@ public final class GoClientTest implements FabricClientGameTest {
                 InteractionHand.MAIN_HAND);
         });
         context.waitFor(client -> client.screen != null && client.screen.getTitle().getString().equals("Go Expert · 4 Dan"));
+    }
+
+    private static void testCompactBoardsAndGomoku(ClientGameTestContext context, TestSingleplayerContext world,
+                                                   BlockPos gomoku) {
+        BlockPos nine = gomoku.west(2);
+        BlockPos thirteen = gomoku.east(2);
+        world.getServer().runOnServer(server -> {
+            var player = server.getPlayerList().getPlayers().getFirst();
+            var level = player.level();
+            for (BlockPos floor : BlockPos.betweenClosed(gomoku.offset(-4, -1, -5), gomoku.offset(5, -1, 4))) {
+                level.setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
+            }
+            level.setBlockAndUpdate(nine, BuiltInRegistries.BLOCK.getValue(McGo.id("gold_9_go_board")).defaultBlockState());
+            var large = BuiltInRegistries.BLOCK.getValue(McGo.id("cherry_13_big_go_board"));
+            for (int part = 0; part < 4; part++) {
+                level.setBlockAndUpdate(thirteen.offset(part % 2, 0, part / 2), large.defaultBlockState()
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.from2DDataValue(part ^ 2)));
+            }
+            for (GoBoard board : new GoBoard[]{GoFurniture.boardAt(level, nine), GoFurniture.boardAt(level, thirteen)}) {
+                board.game().play(board.game().points() / 2, (byte) 7, GoGame.BLACK);
+                board.game().play(board.game().points() - 1, (byte) 6, GoGame.WHITE);
+                board.sync();
+            }
+            level.setBlockAndUpdate(gomoku, McGo.GOMOKU_BOARD.defaultBlockState());
+            player.teleportTo(gomoku.getX() + .5, gomoku.getY(), gomoku.getZ() - 2.5);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(McGo.stoneItem((byte) 5), 3));
+        });
+        context.waitFor(client -> client.level.getBlockEntity(gomoku) instanceof GoGomoku
+            && GoFurniture.boardAt(client.level, nine) != null && GoFurniture.boardAt(client.level, thirteen) != null
+            && McGo.stone(client.player.getMainHandItem()) == 5);
+        context.runOnClient(client -> {
+            client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            client.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                gomoku.getCenter().add(.25, -.32, .2));
+        });
+        use(context, gomoku, GoBoard.HEIGHT);
+        context.waitFor(client -> client.level.getBlockEntity(gomoku) instanceof GoGomoku game
+            && game.stoneAt(GoGomoku.POINTS / 2) == 5 && game.turn() == GoGame.WHITE);
+        context.waitTicks(10);
+        context.takeScreenshot("go-compact-and-gomoku-boards");
     }
 
     private static void use(ClientGameTestContext context, BlockPos pos, double height) {

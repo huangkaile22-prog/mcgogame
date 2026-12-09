@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcgogame:block/dark_oak_9_big_go_board_north"
+    },
+    "facing=east": {
+      "model": "mcgogame:block/dark_oak_9_big_go_board_east"
+    },
+    "facing=south": {
+      "model": "mcgogame:block/dark_oak_9_big_go_board_south"
+    },
+    "facing=west": {
+      "model": "mcgogame:block/dark_oak_9_big_go_board_west"
+    }
+  }
+}

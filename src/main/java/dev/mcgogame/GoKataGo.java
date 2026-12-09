@@ -27,16 +27,16 @@ final class GoKataGo {
     }
 
     static int move(GoKifu record, int color, int visits, double seconds) {
-        return analyze(commands(record, color), visits, seconds);
+        return analyze(commands(record, color), record.size(), visits, seconds);
     }
 
     static int hint(GoGame game, GoKifu record, int color) {
         boolean needsSetup = record.initialPasses() != 0 || record.moves().stream().anyMatch(move -> move < 0 || move == 1)
-            || (!record.initial().isEmpty() && !record.initial().equals(new GoGame().boardData()));
-        return analyze(needsSetup ? positionCommands(game, color) : commands(record, color), 96, 2);
+            || (!record.initial().isEmpty() && !record.initial().equals(new GoGame(game.size()).boardData()));
+        return analyze(needsSetup ? positionCommands(game, color) : commands(record, color), game.size(), 96, 2);
     }
 
-    private static int analyze(String commands, int visits, double seconds) {
+    private static int analyze(String commands, int size, int visits, double seconds) {
         Process engine = null;
         try {
             Path dir = enginePath();
@@ -53,9 +53,9 @@ final class GoKataGo {
             String response = new String(engine.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             if (response.contains("?974")) return UNAVAILABLE;
             var match = MOVE.matcher(response);
-            int move = match.find() ? point(match.group(1)) : UNAVAILABLE;
+            int move = match.find() ? point(match.group(1), size) : UNAVAILABLE;
             if (move != UNAVAILABLE && FIRST_MOVE.compareAndSet(false, true)) {
-                LOGGER.info("KataGo returned a move for a 19x19 match under Chinese rules");
+                LOGGER.info("KataGo returned a move for a {}x{} match under Chinese rules", size, size);
             }
             return move;
         } catch (IOException failure) {
@@ -69,7 +69,7 @@ final class GoKataGo {
     }
 
     static String commands(GoKifu record, int color) {
-        StringBuilder commands = new StringBuilder("boardsize 19\nclear_board\nkata-set-rules chinese\nkomi 7.5\n");
+        StringBuilder commands = new StringBuilder("boardsize " + record.size() + "\nclear_board\nkata-set-rules chinese\nkomi 7.5\n");
         int next = record.firstTurn();
         for (int move : record.moves()) {
             if (move == 0) {
@@ -79,7 +79,7 @@ final class GoKataGo {
                 int encoded = move - 2;
                 int placedColor = GoGame.color((byte) (encoded % GoGame.PALETTE_SIZE));
                 commands.append("play ").append(placedColor == GoGame.BLACK ? 'B' : 'W').append(' ')
-                    .append(coordinates(encoded / GoGame.PALETTE_SIZE)).append('\n');
+                    .append(coordinates(encoded / GoGame.PALETTE_SIZE, record.size())).append('\n');
                 next = GoGame.opposite(placedColor);
             }
         }
@@ -87,28 +87,28 @@ final class GoKataGo {
     }
 
     private static String positionCommands(GoGame game, int color) {
-        StringBuilder out = new StringBuilder("boardsize 19\nclear_board\nkata-set-rules chinese\nkomi 7.5\n");
+        StringBuilder out = new StringBuilder("boardsize " + game.size() + "\nclear_board\nkata-set-rules chinese\nkomi 7.5\n");
         out.append("974 set_position");
-        for (int point = 0; point < GoGame.POINTS; point++) {
+        for (int point = 0; point < game.points(); point++) {
             int stone = GoGame.color(game.at(point));
-            if (stone != 0) out.append(stone == GoGame.BLACK ? " B " : " W ").append(coordinates(point));
+            if (stone != 0) out.append(stone == GoGame.BLACK ? " B " : " W ").append(coordinates(point, game.size()));
         }
         return out.append("\n975 genmove ").append(color == GoGame.BLACK ? 'B' : 'W').append("\nquit\n").toString();
     }
 
-    private static String coordinates(int point) {
-        int column = point % GoGame.SIZE;
+    private static String coordinates(int point, int size) {
+        int column = point % size;
         char letter = (char) ('A' + column + (column >= 8 ? 1 : 0));
-        return letter + Integer.toString(GoGame.SIZE - point / GoGame.SIZE);
+        return letter + Integer.toString(size - point / size);
     }
 
-    private static int point(String text) {
+    private static int point(String text, int size) {
         if (text.equalsIgnoreCase("pass") || text.equalsIgnoreCase("resign")) return -1;
         char letter = Character.toUpperCase(text.charAt(0));
         int column = letter - 'A' - (letter > 'I' ? 1 : 0);
-        int row = GoGame.SIZE - Integer.parseInt(text.substring(1));
-        return letter == 'I' || column < 0 || column >= GoGame.SIZE || row < 0 || row >= GoGame.SIZE
-            ? UNAVAILABLE : row * GoGame.SIZE + column;
+        int row = size - Integer.parseInt(text.substring(1));
+        return letter == 'I' || column < 0 || column >= size || row < 0 || row >= size
+            ? UNAVAILABLE : row * size + column;
     }
 
     private static synchronized Path enginePath() throws IOException {

@@ -30,7 +30,7 @@ public final class GoSpiritHints {
 
     public static GoSpiritHint visible(GoBoard board) {
         if (hint == null || level == null || board.getLevel() != level || !hint.board().equals(board.getBlockPos())
-            || board.game().at(hint.point()) != 0) return null;
+            || hint.point() >= board.game().points() || board.game().at(hint.point()) != 0) return null;
         long age = level.getGameTime() - started;
         return age >= 0 && age < 44 && age % 9 < 6 ? hint : null;
     }

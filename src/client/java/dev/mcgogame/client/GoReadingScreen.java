@@ -46,10 +46,10 @@ final class GoReadingScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (reading.desktop() && event.button() == 0) {
-            int x = (int) Math.round((event.x() - left() - 16) / 7);
-            int z = (int) Math.round((event.y() - top() - 32) / 7);
-            if (x >= 0 && x < GoGame.SIZE && z >= 0 && z < GoGame.SIZE
-                && position.markForCounting(x + z * GoGame.SIZE)) {
+            int x = (int) Math.round((event.x() - left() - 16) * (position.size() - 1) / 126);
+            int z = (int) Math.round((event.y() - top() - 32) * (position.size() - 1) / 126);
+            if (x >= 0 && x < position.size() && z >= 0 && z < position.size()
+                && position.markForCounting(x + z * position.size())) {
                 recount();
                 return true;
             }
@@ -64,7 +64,7 @@ final class GoReadingScreen extends Screen {
         graphics.fill(x, y, x + panel, bottom, 0xff27343b);
         graphics.fill(x + 4, y + 4, x + panel - 4, bottom - 4, 0xff111e23);
         graphics.text(font, title, x + 12, y + 11, 0xfff0eee1);
-        if (reading.desktop()) GoGrid.draw(graphics, position, x + 16, y + 32, 7, -1, territory);
+        if (reading.desktop()) GoGrid.draw(graphics, position, x + 16, y + 32, -1, territory);
         GoGame.Score score = territory.score();
         int textX = x + (reading.desktop() ? 159 : 12);
         if (reading.desktop()) {

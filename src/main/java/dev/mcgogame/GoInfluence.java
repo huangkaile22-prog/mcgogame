@@ -9,7 +9,7 @@ public final class GoInfluence {
     public static GoGame.Territory estimate(GoGame board) {
         var exact = board.territory(false);
         var solid = exact.score();
-        byte[] owners = new byte[GoGame.POINTS];
+        byte[] owners = new byte[board.points()];
         int[] counts = new int[3];
         boolean bothColors = solid.blackStones() > 0 && solid.whiteStones() > 0;
         for (int point = 0; point < owners.length; point++) {
@@ -28,16 +28,16 @@ public final class GoInfluence {
     }
 
     private static int influenceAt(GoGame board, int point) {
-        int x = point % GoGame.SIZE, z = point / GoGame.SIZE;
+        int x = point % board.size(), z = point / board.size();
         int[] strength = new int[3];
         for (int dz = -RANGE; dz <= RANGE; dz++) {
             int row = z + dz;
-            if (row < 0 || row >= GoGame.SIZE) continue;
+            if (row < 0 || row >= board.size()) continue;
             int remaining = RANGE - Math.abs(dz);
             for (int dx = -remaining; dx <= remaining; dx++) {
                 int column = x + dx;
-                if (column < 0 || column >= GoGame.SIZE) continue;
-                int neighbor = column + row * GoGame.SIZE;
+                if (column < 0 || column >= board.size()) continue;
+                int neighbor = column + row * board.size();
                 int color = GoGame.color(board.at(neighbor));
                 if (color == 0 || board.dead(neighbor)) continue;
                 int distance = Math.abs(dx) + Math.abs(dz);

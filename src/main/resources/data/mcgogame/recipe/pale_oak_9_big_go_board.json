@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BB",
+    "BB"
+  ],
+  "key": {
+    "B": "mcgogame:pale_oak_9_go_board"
+  },
+  "result": {
+    "id": "mcgogame:pale_oak_9_big_go_board",
+    "count": 1
+  }
+}

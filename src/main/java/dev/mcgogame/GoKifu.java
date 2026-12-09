@@ -7,7 +7,10 @@ import java.util.List;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
-public record GoKifu(String initial, int firstTurn, int initialPasses, List<Integer> moves, int tile) {
+public record GoKifu(String initial, int firstTurn, int initialPasses, List<Integer> moves, int tile, int size) {
+    public GoKifu(String initial, int firstTurn, int initialPasses, List<Integer> moves, int tile) {
+        this(initial, firstTurn, initialPasses, moves, tile, GoGame.SIZE);
+    }
     public GoKifu(String initial, int firstTurn, int initialPasses, List<Integer> moves) {
         this(initial, firstTurn, initialPasses, moves, 0);
     }
@@ -16,7 +19,10 @@ public record GoKifu(String initial, int firstTurn, int initialPasses, List<Inte
         Codec.intRange(1, 2).fieldOf("first_turn").forGetter(GoKifu::firstTurn),
         Codec.intRange(0, 2).optionalFieldOf("initial_passes", 0).forGetter(GoKifu::initialPasses),
         Codec.INT.listOf().fieldOf("moves").forGetter(GoKifu::moves),
-        Codec.intRange(0, 38).optionalFieldOf("tile", 0).forGetter(GoKifu::tile)
+        Codec.intRange(0, 38).optionalFieldOf("tile", 0).forGetter(GoKifu::tile),
+        Codec.INT.optionalFieldOf("size", GoGame.SIZE).validate(size -> size == 9 || size == 13 || size == 19
+            ? com.mojang.serialization.DataResult.success(size)
+            : com.mojang.serialization.DataResult.error(() -> "Unsupported Go board size: " + size)).forGetter(GoKifu::size)
     ).apply(instance, GoKifu::new));
 
     public static final StreamCodec<ByteBuf, GoKifu> STREAM_CODEC = StreamCodec.composite(
@@ -24,11 +30,12 @@ public record GoKifu(String initial, int firstTurn, int initialPasses, List<Inte
         ByteBufCodecs.VAR_INT, GoKifu::firstTurn,
         ByteBufCodecs.VAR_INT, GoKifu::initialPasses,
         ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), GoKifu::moves,
-        ByteBufCodecs.VAR_INT, GoKifu::tile, GoKifu::new
+        ByteBufCodecs.VAR_INT, GoKifu::tile,
+        ByteBufCodecs.VAR_INT, GoKifu::size, GoKifu::new
     );
 
     public GoGame start() {
-        GoGame game = new GoGame();
+        GoGame game = new GoGame(size);
         game.load(initial, List.of(), "", firstTurn, initialPasses == 2 ? GoGame.Phase.SCORING : GoGame.Phase.PLAY,
             initialPasses, 0);
         return game;

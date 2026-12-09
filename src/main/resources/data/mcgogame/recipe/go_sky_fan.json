@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "mcgogame:go_folding_fan",
+    "minecraft:red_dye"
+  ],
+  "result": {
+    "id": "mcgogame:go_sky_fan",
+    "count": 1
+  }
+}

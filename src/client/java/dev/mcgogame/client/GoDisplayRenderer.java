@@ -69,15 +69,15 @@ final class GoDisplayRenderer implements BlockEntityRenderer<GoDisplay, GoDispla
         pose.scale(state.size, state.size, 1);
         queue.submitCustomGeometry(pose, SCREEN, (transform, vertices) -> {
             quad(transform, vertices, .09f, .09f, 2.91f, 2.91f, .001f, 0xffd7ae6e);
-            for (int line = 0; line < GoGame.SIZE; line++) {
-                float p = grid(GoBoard.x(line));
+            for (int line = 0; line < state.board.size(); line++) {
+                float p = grid(GoBoard.x(line, state.board.size()));
                 quad(transform, vertices, p - .011f, grid(GoBoard.MARGIN), p + .011f,
                     grid(1 - GoBoard.MARGIN), .018f, 0xff574029);
                 quad(transform, vertices, grid(GoBoard.MARGIN), p - .005f, grid(1 - GoBoard.MARGIN),
                     p + .005f, .018f, 0xff574029);
             }
-            for (int point = 0; point < GoGame.POINTS; point++) {
-                float x = grid(GoBoard.x(point)), y = 3 - grid(GoBoard.z(point));
+            for (int point = 0; point < state.board.points(); point++) {
+                float x = grid(GoBoard.x(point, state.board.size())), y = 3 - grid(GoBoard.z(point, state.board.size()));
                 int stone = GoGame.color(state.board.at(point));
                 int owner = state.estimate.ownerAt(point);
                 if (stone != 0) {

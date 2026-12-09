@@ -32,6 +32,7 @@ public final class GoClient implements ClientModInitializer {
     public void onInitializeClient() {
         BlockEntityRenderers.register(McGo.ROBOT, GoRobotRenderer::new);
         BlockEntityRenderers.register(McGo.DISPLAY, GoDisplayRenderer::new);
+        BlockEntityRenderers.register(McGo.GOMOKU, GoGomokuRenderer::new);
         BlockEntityRenderers.register(McGo.BOARD, GoBoardRenderer::new);
         BlockEntityRenderers.register(McGo.BOWL, GoBowlRenderer::new);
         EntityRenderers.register(McGo.ELDER, GoElderRenderer::new);

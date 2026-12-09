@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "mcgogame:oak_go_board",
+    "minecraft:flint"
+  ],
+  "result": {
+    "id": "mcgogame:gomoku_board",
+    "count": 1
+  }
+}

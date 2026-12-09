@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "mcgogame:iron_go_board",
+    "minecraft:stick"
+  ],
+  "result": {
+    "id": "mcgogame:iron_13_go_board",
+    "count": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BB",
+    "BB"
+  ],
+  "key": {
+    "B": "mcgogame:gold_13_go_board"
+  },
+  "result": {
+    "id": "mcgogame:gold_13_big_go_board",
+    "count": 1
+  }
+}

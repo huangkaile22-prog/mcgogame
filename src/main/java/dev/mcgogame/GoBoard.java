@@ -25,11 +25,10 @@ import net.minecraft.world.phys.Vec3;
 public final class GoBoard extends BlockEntity {
     public static final double HEIGHT = 3 / 16.0;
     public static final double MARGIN = 1 / 16.0;
-    public static final double STEP = (1 - 2 * MARGIN) / (GoGame.SIZE - 1);
     public static final int RELEASE_TICK = 8;
     public static final int ANIMATION_TICKS = 15;
 
-    private GoGame game = new GoGame();
+    private GoGame game;
     private UUID lastPlayer;
     private GoElder elder;
     private boolean hallBoard;
@@ -53,6 +52,7 @@ public final class GoBoard extends BlockEntity {
     private long moveTime = -100;
     public GoBoard(BlockPos pos, BlockState state) {
         super(McGo.BOARD, pos, state);
+        game = new GoGame(GoFurniture.boardRoads(state));
     }
 
     public boolean isHallBoard() { return hallBoard; }
@@ -62,19 +62,25 @@ public final class GoBoard extends BlockEntity {
     public long moveTime() { return moveTime; }
     public UUID lastPlayer() { return lastPlayer; }
 
-    public static double x(int point) { return MARGIN + point % GoGame.SIZE * STEP; }
-    public static double z(int point) { return MARGIN + point / GoGame.SIZE * STEP; }
+    public static double x(int point) { return x(point, GoGame.SIZE); }
+    public static double z(int point) { return z(point, GoGame.SIZE); }
+    public static double x(int point, int size) { return MARGIN + point % size * step(size); }
+    public static double z(int point, int size) { return MARGIN + point / size * step(size); }
+    private static double step(int size) { return (1 - 2 * MARGIN) / (size - 1); }
+    static int snap(double value, int size) {
+        return Math.clamp((int) Math.round((value - MARGIN) / step(size)), 0, size - 1);
+    }
     public int span() { return GoFurniture.boardSpan(getBlockState()); }
 
     public Direction face() { return GoFurniture.boardFace(getBlockState()); }
 
-    public Vec3 center() { return surface(GoGame.POINTS / 2, HEIGHT); }
+    public Vec3 center() { return surface(game.points() / 2, HEIGHT); }
 
     public Vec3 surface(int point, double height) {
         if (face() == Direction.UP)
-            return Vec3.atLowerCornerOf(worldPosition).add(x(point) * span(), height, z(point) * span());
-        return worldPosition.getCenter().add(0, .5 - z(point), 0)
-            .relative(face(), height - .5).relative(face().getCounterClockWise(), x(point) - .5);
+            return Vec3.atLowerCornerOf(worldPosition).add(x(point, game.size()) * span(), height, z(point, game.size()) * span());
+        return worldPosition.getCenter().add(0, .5 - z(point, game.size()), 0)
+            .relative(face(), height - .5).relative(face().getCounterClockWise(), x(point, game.size()) - .5);
     }
 
     public int point(Vec3 hit) {
@@ -87,16 +93,13 @@ public final class GoBoard extends BlockEntity {
             z = .5 - delta.y;
         }
         if (x < 0 || x > 1 || z < 0 || z > 1) return -1;
-        return snap(z) * GoGame.SIZE + snap(x);
-    }
-
-    private static int snap(double value) {
-        return Math.clamp((int) Math.round((value - MARGIN) / STEP), 0, GoGame.SIZE - 1);
+        int size = game.size();
+        return snap(z, size) * size + snap(x, size);
     }
 
     public GoGame.Rejection preview(int point, byte stone, int color) {
         GoGame.Rejection rejection = game.preview(point, stone, color).rejection();
-        if (rejection == null && repeats.get(point + (color - 1) * GoGame.POINTS)) return GoGame.Rejection.REPEAT;
+        if (rejection == null && repeats.get(point + (color - 1) * game.points())) return GoGame.Rejection.REPEAT;
         return rejection;
     }
 
@@ -175,7 +178,7 @@ public final class GoBoard extends BlockEntity {
         if (!(level instanceof ServerLevel world)) return;
         // Clear the board without duplicating captured stones.
         dropContents(world);
-        game = new GoGame();
+        game = new GoGame(game.size());
         animatedPoint = -1;
         moveTime = -100;
         sync();
@@ -191,7 +194,7 @@ public final class GoBoard extends BlockEntity {
 
     private void dropContents(ServerLevel world) {
         int[] counts = new int[GoGame.PALETTE_SIZE];
-        for (int point = 0; point < GoGame.POINTS; point++) counts[game.at(point)]++;
+        for (int point = 0; point < game.points(); point++) counts[game.at(point)]++;
         GoFurniture.dropStones(world, worldPosition, counts);
     }
 
@@ -232,7 +235,7 @@ public final class GoBoard extends BlockEntity {
             input.getStringOr("dead", ""), input.getIntOr("turn", 1),
             GoGame.Phase.values()[Math.clamp(input.getIntOr("phase", 0), 0, 2)],
             input.getIntOr("passes", 0), input.getIntOr("confirmed", 0));
-        var recording = input.read("kifu", GoKifu.CODEC);
+        var recording = input.read("kifu", GoKifu.CODEC).filter(kifu -> kifu.size() == game.size());
         recording.ifPresent(game::restoreKifu);
         input.getInt("last_placed_point").ifPresent(game::restoreLastPlacedPoint);
         int blackPrisoners = input.getIntOr("black_prisoners", -1);
@@ -258,9 +261,9 @@ public final class GoBoard extends BlockEntity {
         if (lastPlayer != null) output.putString("last_player", lastPlayer.toString());
         BitSet forbidden = new BitSet();
         for (int color = 1; color <= 2; color++) {
-            for (int point = 0; point < GoGame.POINTS; point++) {
+            for (int point = 0; point < game.points(); point++) {
                 if (game.preview(point, (byte) color, color).rejection() == GoGame.Rejection.REPEAT)
-                    forbidden.set(point + (color - 1) * GoGame.POINTS);
+                    forbidden.set(point + (color - 1) * game.points());
             }
         }
         output.putString("repeats", Base64.getEncoder().encodeToString(forbidden.toByteArray()));

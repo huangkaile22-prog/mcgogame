@@ -39,6 +39,11 @@ public class GoFurniture extends Block implements EntityBlock {
     private static final VoxelShape BOWL_SHAPE = box(3, 0, 3, 13, 6, 13);
     private static final VoxelShape COUNTER_SHAPE = box(2, 0, 3, 14, 13, 13);
     private final Kind kind;
+    private final int roads;
+
+    static int boardRoads(BlockState state) {
+        return state.getBlock() instanceof GoFurniture furniture ? furniture.roads : GoGame.SIZE;
+    }
     private static final IntegerProperty PART = IntegerProperty.create("part", 0, 8);
 
     static final class Grand extends GoFurniture {
@@ -56,14 +61,19 @@ public class GoFurniture extends Block implements EntityBlock {
     IntegerProperty partProperty() { return PART; }
 
     public GoFurniture(Properties properties, Kind kind) {
+        this(properties, kind, GoGame.SIZE);
+    }
+
+    GoFurniture(Properties properties, Kind kind, int roads) {
         super(properties);
+        this.roads = roads;
         this.kind = kind;
         registerDefaultState(stateDefinition.any().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH).setValue(partProperty(), 0));
     }
 
     @Override
     protected MapCodec<? extends Block> codec() {
-        return simpleCodec(properties -> new GoFurniture(properties, kind));
+        return simpleCodec(properties -> new GoFurniture(properties, kind, roads));
     }
 
     @Override

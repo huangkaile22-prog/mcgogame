@@ -1,6 +1,6 @@
 # Minecraft 围棋 · 项目代码与逻辑手册
 
-这份手册对应源码 `0.5.7`。交接时先读 [AGENTS.md](../AGENTS.md)，玩法与合成见 [README.md](../README.md)。行为细节以对应源文件为准。
+这份手册对应源码 `0.5.8`。交接时先读 [AGENTS.md](../AGENTS.md)，玩法与合成见 [README.md](../README.md)。行为细节以对应源文件为准。
 
 ## 目录
 
@@ -37,7 +37,7 @@
 
 ### 盘面数据和规则
 
-[`GoGame`](../src/main/java/dev/mcgogame/GoGame.java) 是独立的围棋规则对象。一律 19 路、361 个交叉点，行主序索引为 `x + z * 19`。`0` 是空点，`1…10` 保存五种材质各自的黑白棋子，`color(byte)` 把材质索引还原为棋色。显示、物品掉落和棋谱沿用原材质，气、提子和重复判定只看棋色。
+[`GoGame`](../src/main/java/dev/mcgogame/GoGame.java) 是独立的围棋规则对象。支持 9、13、19 路，行主序索引为 `x + z * size`。实体由方块变种取得路数，棋谱用可选的 `size` 字段记录，旧棋谱按 19 路读取。`0` 是空点，`1…10` 保存五种材质各自的黑白棋子，`color(byte)` 把材质索引还原为棋色。显示、物品掉落和棋谱沿用原材质，气、提子和重复判定只看棋色。
 
 1. `preview()` 与 `play()` 共用规则入口，前者在副本上计算。校验棋色和落点，按正交相邻搜索棋块和气。先提走无气的对方棋块，再检查己方棋块是否无气。
 2. 重复键将每点压成两位棋色并附上下一手棋色。已出现的键会返回 `REPEAT`，材质替换不会绕过判定。
@@ -65,6 +65,7 @@
 | 轮下铃 | [`GoTurnBell`](../src/main/java/dev/mcgogame/GoTurnBell.java) 使用 `white_turn` 切换灯色、响铃并公告。阿尔法狗用 `setTurn()` 更新附近铃的状态 |
 | 猜先器 | [`GoNigiriBlock`](../src/main/java/dev/mcgogame/GoNigiriBlock.java) 和 [`GoNigiri`](../src/main/java/dev/mcgogame/GoNigiri.java) 保存第一人的 UUID。不同的在线玩家完成随机分配后公告黑白和先手，等待灯复位。首位玩家潜行点击可撤销 |
 | 指导棒 | [`GoGuideStick`](../src/main/java/dev/mcgogame/GoGuideStick.java) 使用原版“正在使用物品”状态。[`GoGuideRender`](../src/client/java/dev/mcgogame/client/GoGuideRender.java) 从玩家朝向渲染最多 5 格的杆身，旁观者也能看到 |
+| 五子棋 | [`GoGomokuBlock`](../src/main/java/dev/mcgogame/GoGomokuBlock.java) 接收右键，[`GoGomoku`](../src/main/java/dev/mcgogame/GoGomoku.java) 单独保存 15 路盘面、轮次和胜者，同步给客户端。黑先且双方交替，连五即胜。它有独立的实体类型，因此围棋工具不会定位到五子棋盘 |
 | 围棋折扇 | [`GoFan`](../src/main/java/dev/mcgogame/GoFan.java) 在副手对空使用时切换 `fan_active`。该数据组件随物品同步，通过 Avatar 渲染状态驱动副手摆动。本地第一人称在 `HeldStoneMixin` 中对扇子模型单独应用摆动。扇动无需占用原版持续使用状态，因此可以同时主手落子 |
 
 ## 数子与观战屏
@@ -106,7 +107,7 @@
 | `requestRank()` | 1–3 段通过概率混合随机和战术搜索，4–5 段用战术搜索，6 与 8 段用不同 KataGo 搜索量并有回退，7 段等同中等，9 段等同困难 |
 | `requestSpiritHint()` | 三种棋魂共用 96 visits / 2 秒，取当前行棋方。引擎不可用时提示，返回虚手时显示虚手建议 |
 
-[`GoKataGo`](../src/main/java/dev/mcgogame/GoKataGo.java) 通过本机子进程运行 GTP，设置 19 路、中国规则和 7.5 目贴目。标准棋谱重放到当前局面后才执行 `genmove`。棋魂遇到手动取子、恢复对局或已有初始盘面时用已打包版本支持的 `set_position` 导入当前棋子，然后由服务端规则复查落点。引擎错误、超时或不支持的系统会返回 `UNAVAILABLE=-2`，引擎虚手返回 `-1`。
+[`GoKataGo`](../src/main/java/dev/mcgogame/GoKataGo.java) 通过本机子进程运行 GTP，按盘面设置路数，采用中国规则和 7.5 目贴目。标准棋谱重放到当前局面后才执行 `genmove`。棋魂遇到手动取子、恢复对局或已有初始盘面时用已打包版本支持的 `set_position` 导入当前棋子，然后由服务端规则复查落点。引擎错误、超时或不支持的系统会返回 `UNAVAILABLE=-2`，引擎虚手返回 `-1`。
 
 引擎优先读取该 Minecraft 实例的 `config/mcgogame/katago` 中成套的 `katago.exe`／`katago` 与 `weights.txt.gz`。打包内置的 Windows/Linux x64 引擎按需解包，配置取 [`src/main/resources/katago`](../src/main/resources/katago) 内的 `default_gtp.cfg`。
 
@@ -217,7 +218,7 @@ $env:GRADLE_USER_HOME = (Resolve-Path .toolchain/gradle-cache).Path
 | [`src/gametest/resources/fabric.mod.json`](../src/gametest/resources/fabric.mod.json) | 测试模组入口列表 |
 
 - `build` 含服务端 GameTest，并在 `build/libs` 输出对应版本 JAR。`runClientGameTest` 会打开游戏窗口、运行脚本并保存截图。服务端日志位于 `build/run/gameTest/logs/`，客户端日志和截图分别在 `build/run/clientGameTest/logs/` 与 `build/run/clientGameTest/screenshots/`。
-- 当前发布文件为 `build/libs/mcgogame-0.5.7.jar`。本机折扇验证记录为 `.toolchain/fan-validation.log`。
+- 当前发布文件为 `build/libs/mcgogame-0.5.8.jar`。
 - 本机提供 `.toolchain/shader-test.init.gradle` 和 `.toolchain/shader-test/` 作为可选的 Iris/光影环境。日常规则验证可先用默认客户端。
 - 看不到棋子、菱形或人物动作时，依次检查服务端提交、方块实体/负载或实体追踪、客户端数据接收、渲染坐标、渲染层和可见时段。多格棋盘可先核对锚点与朝向。
 - 棋魂或困难 AI 提示无结果时，核对服务器的引擎与权重是否同处一个配置目录、系统架构、可执行权限、KataGo 日志及当前落点是否合法。棋魂在分析期间盘面变化时需要重新请教。

@@ -16,17 +16,23 @@ public final class GoGame {
     public static final int WHITE = 2;
     public static final int PALETTE_SIZE = 11;
 
-    private static final int[][] NEIGHBORS = new int[POINTS][];
-    static {
-        for (int point = 0; point < POINTS; point++) {
+    private static final int[][] NEIGHBORS_9 = buildNeighbors(9);
+    private static final int[][] NEIGHBORS_13 = buildNeighbors(13);
+    private static final int[][] NEIGHBORS_19 = buildNeighbors(19);
+
+    private static int[][] buildNeighbors(int size) {
+        int points = size * size;
+        int[][] neighbors = new int[points][];
+        for (int point = 0; point < points; point++) {
             int[] adjacent = new int[4];
             int count = 0;
-            if (point % SIZE > 0) adjacent[count++] = point - 1;
-            if (point % SIZE < SIZE - 1) adjacent[count++] = point + 1;
-            if (point >= SIZE) adjacent[count++] = point - SIZE;
-            if (point < POINTS - SIZE) adjacent[count++] = point + SIZE;
-            NEIGHBORS[point] = Arrays.copyOf(adjacent, count);
+            if (point % size > 0) adjacent[count++] = point - 1;
+            if (point % size < size - 1) adjacent[count++] = point + 1;
+            if (point >= size) adjacent[count++] = point - size;
+            if (point < points - size) adjacent[count++] = point + size;
+            neighbors[point] = Arrays.copyOf(adjacent, count);
         }
+        return neighbors;
     }
 
     public enum Phase { PLAY, SCORING, FINISHED }
@@ -48,15 +54,18 @@ public final class GoGame {
             return 2 * white() + unassigned;
         }
 
-        // Black's area above 180.5, minus the 3.75-stone komi, in quarter stones.
+        // Black's area above half the board, minus the 3.75-stone komi, in quarter stones.
         public int blackMarginQuarters() {
-            return 2 * (blackTerritoryWithSharedInHalves() - POINTS) - 15;
+            return 2 * (black() - white()) - 15;
         }
     }
 
-    private final byte[] board = new byte[POINTS];
+    private final int size;
+    private final int points;
+    private final int[][] neighbors;
+    private final byte[] board;
     private final Set<String> history = new HashSet<>();
-    private final BitSet dead = new BitSet(POINTS);
+    private final BitSet dead = new BitSet();
     private final List<Integer> moves = new ArrayList<>();
     private final int[] prisoners = new int[3];
     private String initialBoard = "";
@@ -68,7 +77,18 @@ public final class GoGame {
     private int confirmed;
     private Phase phase = Phase.PLAY;
 
-    public GoGame() {
+    public GoGame() { this(SIZE); }
+
+    public GoGame(int size) {
+        neighbors = switch (size) {
+            case 9 -> NEIGHBORS_9;
+            case 13 -> NEIGHBORS_13;
+            case 19 -> NEIGHBORS_19;
+            default -> throw new IllegalArgumentException("Unsupported Go board size: " + size);
+        };
+        this.size = size;
+        this.points = size * size;
+        this.board = new byte[points];
         history.add(position(board, turn));
     }
 
@@ -78,6 +98,19 @@ public final class GoGame {
 
     public static int opposite(int color) {
         return 3 - color;
+    }
+
+    public int size() { return size; }
+    public int points() { return points; }
+
+    public static boolean isStar(int x, int z, int size) {
+        int center = size / 2;
+        if (x == center && z == center) return true;
+        int a = size == 9 ? 2 : 3;
+        int b = size - 1 - a;
+        boolean cornerX = x == a || x == b;
+        boolean cornerZ = z == a || z == b;
+        return (cornerX && cornerZ) || (size == 19 && ((cornerX && z == center) || (cornerZ && x == center)));
     }
 
     public int turn() { return turn; }
@@ -94,8 +127,8 @@ public final class GoGame {
     }
 
     GoGame forkForSearch() {
-        GoGame copy = new GoGame();
-        System.arraycopy(board, 0, copy.board, 0, POINTS);
+        GoGame copy = new GoGame(size);
+        System.arraycopy(board, 0, copy.board, 0, points);
         copy.history.clear();
         copy.history.addAll(history);
         copy.turn = turn;
@@ -103,7 +136,7 @@ public final class GoGame {
         return copy;
     }
 
-    static int[] neighbors(int point) { return NEIGHBORS[point]; }
+    int[] neighbors(int point) { return neighbors[point]; }
 
     Group groupAt(int point) { return group(board, point); }
 
@@ -117,12 +150,12 @@ public final class GoGame {
 
     private Move play(int point, byte stone, int playerColor, boolean commit) {
         if (playerColor == 0 || playerColor != color(stone)) return rejected(Rejection.TURN);
-        if (point < 0 || point >= POINTS || board[point] != 0) return rejected(Rejection.OCCUPIED);
+        if (point < 0 || point >= points || board[point] != 0) return rejected(Rejection.OCCUPIED);
 
         byte[] next = board.clone();
         next[point] = stone;
         ArrayList<Byte> captured = new ArrayList<>();
-        for (int neighbor : NEIGHBORS[point]) {
+        for (int neighbor : neighbors[point]) {
             if (color(next[neighbor]) == opposite(playerColor)) {
                 Group enemy = group(next, neighbor);
                 if (enemy.liberties.isEmpty()) {
@@ -140,7 +173,7 @@ public final class GoGame {
         if (history.contains(key)) return rejected(Rejection.REPEAT);
         if (commit) {
             history.add(position(board, playerColor));
-            System.arraycopy(next, 0, board, 0, POINTS);
+            System.arraycopy(next, 0, board, 0, points);
             history.add(key);
             dead.clear();
             phase = Phase.PLAY;
@@ -155,7 +188,7 @@ public final class GoGame {
     }
 
     public byte take(int point) {
-        if (point < 0 || point >= POINTS || board[point] == 0) return 0;
+        if (point < 0 || point >= points || board[point] == 0) return 0;
         byte stone = board[point];
         board[point] = 0;
         if (lastPlacedPoint == point) lastPlacedPoint = -1;
@@ -182,7 +215,7 @@ public final class GoGame {
     }
 
     public boolean toggleDead(int point, int playerColor) {
-        if (phase != Phase.SCORING || playerColor == 0 || point < 0 || point >= POINTS || board[point] == 0) {
+        if (phase != Phase.SCORING || playerColor == 0 || point < 0 || point >= points || board[point] == 0) {
             return false;
         }
         markForCounting(point);
@@ -191,7 +224,7 @@ public final class GoGame {
     }
 
     public boolean markForCounting(int point) {
-        if (point < 0 || point >= POINTS || board[point] == 0) return false;
+        if (point < 0 || point >= points || board[point] == 0) return false;
         boolean mark = !dead.get(point);
         for (int member : group(board, point).members) dead.set(member, mark);
         return true;
@@ -228,16 +261,16 @@ public final class GoGame {
 
     public Territory territory(boolean provisional) {
         byte[] position = board.clone();
-        byte[] owners = new byte[POINTS];
+        byte[] owners = new byte[points];
         for (int point = dead.nextSetBit(0); point >= 0; point = dead.nextSetBit(point + 1)) {
             position[point] = 0;
         }
         // During play, only estimate fully enclosed interior regions. The outer region is still open to play.
-        BitSet visited = new BitSet(POINTS);
+        BitSet visited = new BitSet(points);
         int[] counts = new int[3];
         int[] stones = new int[3];
-        int[] queue = new int[POINTS];
-        for (int point = 0; point < POINTS; point++) {
+        int[] queue = new int[points];
+        for (int point = 0; point < points; point++) {
             int stoneColor = color(position[point]);
             if (stoneColor != 0) {
                 stones[stoneColor]++;
@@ -250,8 +283,8 @@ public final class GoGame {
                 visited.set(point);
                 for (int index = 0; index < length; index++) {
                     int member = queue[index];
-                    touchesEdge |= NEIGHBORS[member].length < 4;
-                    for (int neighbor : NEIGHBORS[member]) {
+                    touchesEdge |= neighbors[member].length < 4;
+                    for (int neighbor : neighbors[member]) {
                         int adjacentColor = color(position[neighbor]);
                         border |= adjacentColor;
                         if (adjacentColor == 0 && !visited.get(neighbor)) {
@@ -270,16 +303,16 @@ public final class GoGame {
 
     record Group(int[] members, BitSet liberties) {}
 
-    private static Group group(byte[] state, int start) {
+    private Group group(byte[] state, int start) {
         int groupColor = color(state[start]);
-        int[] queue = new int[POINTS];
-        BitSet included = new BitSet(POINTS);
+        int[] queue = new int[points];
+        BitSet included = new BitSet(points);
         int length = 1;
-        BitSet liberties = new BitSet(POINTS);
+        BitSet liberties = new BitSet(points);
         queue[0] = start;
         included.set(start);
         for (int index = 0; index < length; index++) {
-            for (int neighbor : NEIGHBORS[queue[index]]) {
+            for (int neighbor : neighbors[queue[index]]) {
                 int adjacentColor = color(state[neighbor]);
                 if (adjacentColor == 0) liberties.set(neighbor);
                 if (adjacentColor == groupColor && !included.get(neighbor)) {
@@ -291,10 +324,10 @@ public final class GoGame {
         return new Group(Arrays.copyOf(queue, length), liberties);
     }
 
-    private static String position(byte[] state, int nextTurn) {
+    private String position(byte[] state, int nextTurn) {
         // Pack four colors per byte. Material and move order do not affect positional equality.
-        byte[] packed = new byte[(POINTS + 3) / 4];
-        for (int point = 0; point < POINTS; point++) {
+        byte[] packed = new byte[(points + 3) / 4];
+        for (int point = 0; point < points; point++) {
             packed[point / 4] |= (byte) (color(state[point]) << (2 * (point % 4)));
         }
         packed[packed.length - 1] |= (byte) (nextTurn << 2);
@@ -304,7 +337,7 @@ public final class GoGame {
     public String boardData() { return Base64.getEncoder().encodeToString(board); }
     public List<String> historyData() { return List.copyOf(history); }
     public String deadData() { return Base64.getEncoder().encodeToString(dead.toByteArray()); }
-    public GoKifu kifu() { return new GoKifu(initialBoard, initialTurn, initialPasses, List.copyOf(moves)); }
+    public GoKifu kifu() { return new GoKifu(initialBoard, initialTurn, initialPasses, List.copyOf(moves), 0, size); }
 
     boolean isUnplayed() {
         if (!moves.isEmpty() || passes != 0) return false;
@@ -327,14 +360,14 @@ public final class GoGame {
     }
 
     void restoreLastPlacedPoint(int point) {
-        lastPlacedPoint = point >= 0 && point < POINTS && board[point] != 0 ? point : -1;
+        lastPlacedPoint = point >= 0 && point < points && board[point] != 0 ? point : -1;
     }
 
     public void load(String stones, List<String> positions, String deadStones, int nextTurn,
                      Phase savedPhase, int savedPasses, int savedConfirmed) {
         byte[] decoded = Base64.getDecoder().decode(stones);
         Arrays.fill(board, (byte) 0);
-        for (int i = 0; i < Math.min(decoded.length, POINTS); i++) {
+        for (int i = 0; i < Math.min(decoded.length, points); i++) {
             if (decoded[i] >= 0 && decoded[i] < PALETTE_SIZE) board[i] = decoded[i];
         }
         turn = nextTurn == WHITE ? WHITE : BLACK;
@@ -348,6 +381,6 @@ public final class GoGame {
         history.addAll(positions);
         history.add(position(board, turn));
         // Old worlds have a saved position but no ordered moves.
-        restoreKifu(new GoKifu(stones, turn, Math.clamp(savedPasses, 0, 2), List.of()));
+        restoreKifu(new GoKifu(stones, turn, Math.clamp(savedPasses, 0, 2), List.of(), 0, size));
     }
 }

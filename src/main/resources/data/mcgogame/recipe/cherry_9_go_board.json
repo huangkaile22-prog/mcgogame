@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "mcgogame:cherry_go_board",
+    "minecraft:paper"
+  ],
+  "result": {
+    "id": "mcgogame:cherry_9_go_board",
+    "count": 1
+  }
+}

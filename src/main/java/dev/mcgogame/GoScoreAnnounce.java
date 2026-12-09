@@ -30,7 +30,7 @@ public record GoScoreAnnounce(BlockPos counter, String stones, String dead) impl
         } catch (IllegalArgumentException invalid) {
             return;
         }
-        if (marked.length() > GoGame.POINTS) return;
+        if (marked.length() > board.game().points()) return;
         // Use authoritative stones and verify that the transmitted selection consists of whole groups.
         var position = new GoReading(stones, "", true, counter, 0, 0).position();
         for (int point = marked.nextSetBit(0); point >= 0; point = marked.nextSetBit(point + 1)) {

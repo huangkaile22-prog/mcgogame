@@ -47,7 +47,7 @@ final class GoKifuScreen extends Screen {
         graphics.fill(x - 88, y - 101, x + 88, y + 97, 0xffedd2a0);
         int entry = frame == 0 ? 0 : kifu.moves().get(frame - 1);
         int focus = entry < 2 ? -1 : (entry - 2) / GoGame.PALETTE_SIZE;
-        GoGrid.draw(graphics, board, x - 63, y - 73, 7, focus);
+        GoGrid.draw(graphics, board, x - 63, y - 73, focus);
         graphics.centeredText(font, title, x, y - 92, 0xff3a271b);
         graphics.centeredText(font, Component.translatable("mcgogame.kifu_frame", frame, kifu.moves().size()), x, y + 60, 0xff57412c);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);

@@ -1,0 +1,8 @@
+{
+  "parent": "mcgogame:block/gomoku_board_base",
+  "textures": {
+    "wood": "minecraft:block/birch_planks",
+    "particle": "minecraft:block/birch_planks",
+    "line": "minecraft:block/brown_concrete"
+  }
+}

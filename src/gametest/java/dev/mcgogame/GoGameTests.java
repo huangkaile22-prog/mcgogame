@@ -18,6 +18,87 @@ import net.minecraft.world.phys.Vec3;
 
 public final class GoGameTests {
     @GameTest
+    public void compactBoardsKeepDimensionsThroughPlacementAndRecording(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var origin = helper.absolutePos(new BlockPos(1, 1, 1));
+        for (int roads : new int[]{9, 13}) {
+            int span = roads == 9 ? 1 : 2;
+            var pos = origin.offset(0, 0, roads == 9 ? 0 : 2);
+            var item = BuiltInRegistries.ITEM.getValue(McGo.id("oak_" + roads + (span == 1 ? "_go_board" : "_big_go_board")));
+            world.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+            var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+            var hit = new BlockHitResult(Vec3.atBottomCenterOf(pos), Direction.UP, pos.below(), false);
+            ((net.minecraft.world.item.BlockItem) item).place(new net.minecraft.world.item.context.BlockPlaceContext(
+                player, InteractionHand.MAIN_HAND, player.getMainHandItem(), hit));
+
+            var board = GoFurniture.boardAt(world, pos);
+            var corner = pos.offset(span - 1, 0, span - 1);
+            helper.assertTrue(board != null && board.span() == span && board == GoFurniture.boardAt(world, corner)
+                && board.game().size() == roads, "Each compact board must resolve to the correct game");
+            GoGame game = board.game();
+            for (int point = 0; point < game.points(); point++) {
+                helper.assertTrue(board.point(board.surface(point, GoBoard.HEIGHT)) == point,
+                    "Every intersection must snap to the correct coordinates");
+            }
+            game.play(0, (byte) 2, GoGame.WHITE);
+            game.play(1, (byte) 1, GoGame.BLACK);
+            helper.assertTrue(game.play(roads, (byte) 1, GoGame.BLACK).captures().equals(List.of((byte) 2)),
+                "Compact boards must apply Go captures");
+            int last = game.points() - 1;
+            game.play(last, (byte) 4, GoGame.WHITE);
+            helper.assertTrue(GoReading.from(game, true).position().size() == roads,
+                "Counting must see the true board size");
+            helper.assertTrue(GoInfluence.estimate(game).owners().length == game.points(),
+                "Influence must report one owner per intersection");
+
+            var encoded = GoKifu.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, game.kifu()).getOrThrow();
+            var record = GoKifu.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, encoded).getOrThrow();
+            helper.assertTrue(record.size() == roads && record.lastPosition().boardData().equals(game.boardData()),
+                "A serialized compact record must reproduce the entire position");
+            helper.assertTrue(GoKataGo.commands(record, GoGame.BLACK).startsWith("boardsize " + roads + "\n"),
+                "KataGo must use the actual number of lines");
+            helper.assertTrue(GoKifuMap.pixels(GoKifuMap.snapshot(game, span == 1 ? 0 : 4)).length == 128 * 128,
+                "Recording a compact board must generate a full map tile");
+            world.destroyBlock(corner, true);
+            var drops = world.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(3));
+            helper.assertTrue(drops.stream().filter(drop -> drop.getItem().is(item))
+                    .mapToInt(drop -> drop.getItem().getCount()).sum() == 1,
+                "Breaking a compact board must drop exactly one of its own item");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void gomokuHasIndependentRulesAndPersistsItsWinner(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        var state = McGo.GOMOKU_BOARD.defaultBlockState();
+        world.setBlockAndUpdate(pos, state);
+        var board = (GoGomoku) world.getBlockEntity(pos);
+        helper.assertTrue(GoFurniture.boardAt(world, pos) == null, "Go tools must never resolve a Gomoku board");
+        helper.assertTrue(!board.place(1, (byte) 2) && board.place(1, (byte) 1), "Black must go first");
+        helper.assertTrue(!board.place(1, (byte) 2) && board.place(0, (byte) 2)
+            && board.place(15, (byte) 3) && board.stoneAt(0) == 2,
+            "Gomoku must reject occupied points and leave surrounded stones in place");
+        for (int i = 0; i < 5; i++) {
+            helper.assertTrue(board.place(45 + i, (byte) 2), "White must be able to complete a five");
+            if (i != 4) helper.assertTrue(board.place(75 + i, (byte) 1), "Black must be able to take its turn");
+        }
+        helper.assertTrue(board.winner() == GoGame.WHITE && !board.place(106, (byte) 1),
+            "A completed five must lock the game");
+        var loaded = new GoGomoku(pos, state);
+        loaded.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+            net.minecraft.util.ProblemReporter.DISCARDING, world.registryAccess(), board.getUpdateTag(world.registryAccess())));
+        helper.assertTrue(loaded.winner() == GoGame.WHITE && loaded.stoneAt(15) == 3,
+            "The update packet must preserve the winner and stone material");
+        board.reset(world);
+        helper.assertTrue(board.turn() == GoGame.BLACK && !board.finished() && board.stoneAt(15) == 0,
+            "Resetting a finished game must clear the board and restore black's turn");
+        helper.succeed();
+    }
+
+    @GameTest
     public void koSurvivesSaveAndLoad(GameTestHelper helper) {
         byte[] stones = new byte[GoGame.POINTS];
         stones[at(0, 1)] = 1;

@@ -35,7 +35,8 @@ public record GoReading(String stones, String dead, boolean desktop, BlockPos co
     }
 
     public GoGame position() {
-        var game = new GoGame();
+        int points = java.util.Base64.getDecoder().decode(stones).length;
+        var game = new GoGame(points == 81 ? 9 : points == 169 ? 13 : GoGame.SIZE);
         game.load(stones, List.of(), dead, GoGame.BLACK, GoGame.Phase.PLAY, 0, 0);
         return game;
     }

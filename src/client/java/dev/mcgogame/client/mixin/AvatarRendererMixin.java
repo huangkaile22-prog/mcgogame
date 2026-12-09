@@ -20,7 +20,7 @@ abstract class AvatarRendererMixin {
     private void mcgogame$seatPose(Avatar player, AvatarRenderState state, float partialTick, CallbackInfo callback) {
         GoAvatarPose pose = (GoAvatarPose) state;
         var fan = player.getOffhandItem();
-        pose.mcgogame$setFanning(fan.is(dev.mcgogame.McGo.FOLDING_FAN) && fan.has(dev.mcgogame.McGo.FAN_ACTIVE));
+        pose.mcgogame$setFanning(fan.getItem() instanceof dev.mcgogame.GoFan && fan.has(dev.mcgogame.McGo.FAN_ACTIVE));
         pose.mcgogame$setSeated(player.getVehicle() instanceof GoSeat);
         pose.mcgogame$setReach(dev.mcgogame.McGo.stone(player.getMainHandItem()) != 0 ? 0.35f : 0);
         var offset = ((AvatarRenderer<?>) (Object) this).getRenderOffset(state);

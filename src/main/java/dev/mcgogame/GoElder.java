@@ -369,9 +369,9 @@ public final class GoElder extends Villager {
         for (byte stone : placed.captures()) rewards[stone]++;
         GoFurniture.dropStones(level, actor.blockPosition(), rewards);
         if (guest == null) {
-            int column = point % GoGame.SIZE;
+            int column = point % board.game().size();
             say("rank_move", String.valueOf((char) ('A' + column + (column >= 8 ? 1 : 0))),
-                GoGame.SIZE - point / GoGame.SIZE);
+                board.game().size() - point / board.game().size());
             if (!placed.captures().isEmpty()) say("rank_captured", placed.captures().size());
         }
         afterNpcMove(level, now);
