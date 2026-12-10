@@ -426,9 +426,9 @@ public final class GoGameTests {
         for (int p : new int[] {at(4, 1), at(2, 3), at(4, 6)}) stones[p] = 2;
         GoGame game = fixture(stones, GoGame.BLACK);
         char[] owners = new char[GoGame.POINTS];
-        java.util.Arrays.fill(owners, '0');
-        owners[at(2, 2)] = '2';
-        owners[at(16, 3)] = '1';
+        java.util.Arrays.fill(owners, GoAnalysis.encodeOwnership(0));
+        owners[at(2, 2)] = GoAnalysis.encodeOwnership(-1);
+        owners[at(16, 3)] = GoAnalysis.encodeOwnership(1);
         var analysis = new GoAnalysis(new String(owners), 32);
         var estimate = GoScoring.count(game, analysis);
         helper.assertTrue(!estimate.exact() && estimate.blackMarginTenths() == 32
@@ -484,8 +484,9 @@ public final class GoGameTests {
         helper.assertTrue(query.getAsJsonArray("initialStones").toString().equals("[[\"W\",\"J1\"]]"),
             "Manual edits must import the current position");
         var analysis = GoKataGo.readOwnership("{\"rootInfo\":{\"scoreLead\":-7.54},\"ownership\":[1,0.1,-0.8]}", 3);
-        helper.assertTrue(analysis.ready() && analysis.blackLeadTenths() == -75 && analysis.ownership().equals("102"),
-            "Positive ownership belongs to black, and lead and ownership must retain the engine's perspective");
+        helper.assertTrue(analysis.ready() && analysis.blackLeadTenths() == -75 && analysis.biasAt(0) == 1
+            && analysis.biasAt(1) == .1f && analysis.ownerAt(1) == 0 && analysis.biasAt(2) == -.8f,
+            "Weak ownership must remain available for rendering and strong ownership must retain the engine's perspective");
         helper.succeed();
     }
 

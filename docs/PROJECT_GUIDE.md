@@ -1,6 +1,6 @@
 # Minecraft 围棋 · 项目代码与逻辑手册
 
-这份手册对应源码 `0.5.14`。交接时先读 [AGENTS.md](../AGENTS.md)，玩法与合成见 [README.md](../README.md)。行为细节以对应源文件为准。
+这份手册对应源码 `0.5.15`。交接时先读 [AGENTS.md](../AGENTS.md)，玩法与合成见 [README.md](../README.md)。行为细节以对应源文件为准。
 
 ## 目录
 
@@ -78,7 +78,7 @@
 
 [`GoGame.territory()`](../src/main/java/dev/mcgogame/GoGame.java) 先移除标记为死的棋子，再用连通区统计活子、被单色包围的空点，以及无归属空点。`territory(true)` 额外把触边空区视为暂未围住。
 
-- [`GoKataGo.ownership()`](../src/main/java/dev/mcgogame/GoKataGo.java) 通过 KataGo 分析进程读取逐点归属与黑方视角的 `scoreLead`。归属置信值达到 ±0.55 才显示黑白标记，领先目数直接使用已含 7.5 目贴目的引擎结果。标准棋谱会重放，手动改盘或标记死棋后会导入当前盘面。连续两次虚手从分析棋谱尾部省略，以便评估仍可收官的盘面。
+- [`GoKataGo.ownership()`](../src/main/java/dev/mcgogame/GoKataGo.java) 通过 KataGo 分析进程读取逐点归属与黑方视角的 `scoreLead`。归属值以 0.025 为单位同步，黑白标记随归属倾向调整透明度和大小，围空统计仍采用 ±0.55 阈值，领先目数直接使用已含 7.5 目贴目的引擎结果。标准棋谱会重放，手动改盘或标记死棋后会导入当前盘面。连续两次虚手从分析棋谱尾部省略，以便评估仍可收官的盘面。
 - [`GoScoring`](../src/main/java/dev/mcgogame/GoScoring.java) 在独立后台线程排队和缓存分析。同一盘面请求共用计算。棋盘若仍有可安全填入的公共空点，或单色盘面尚未确认封闭，就按 KataGo 估算结算。双活中不能安全填入的公共空点按半点平分。正式结算排除已标记死棋，计算活子与围空，黑贴 3¾ 子。提子单独显示。需要估算而引擎无法分析时，界面提示不可用。
 - [`GoReading`](../src/main/java/dev/mcgogame/GoReading.java) 先传盘面、死棋和提子数，再推送分析结果。[`GoReadingScreen`](../src/client/java/dev/mcgogame/client/GoReadingScreen.java) 用 KataGo 标记棋盘，并显示适用的结算方式。手持界面只展示数值。台式数子器点选棋块会标记死棋并请求重算。
 - [`GoScoreAnnounce`](../src/main/java/dev/mcgogame/GoScoreAnnounce.java) 校验到台式数子器的距离、棋盘快照和死棋整块选择。服务器独立结算，返回前复核棋盘与棋谱。棋手和阿尔法狗也使用相同的结算入口。
@@ -223,7 +223,7 @@ $env:GRADLE_USER_HOME = (Resolve-Path .toolchain/gradle-cache).Path
 | [`src/gametest/resources/fabric.mod.json`](../src/gametest/resources/fabric.mod.json) | 测试模组入口列表 |
 
 - `build` 含服务端 GameTest，并在 `build/libs` 输出对应版本 JAR。`runClientGameTest` 会打开游戏窗口、运行脚本并保存截图。服务端日志位于 `build/run/gameTest/logs/`，客户端日志和截图分别在 `build/run/clientGameTest/logs/` 与 `build/run/clientGameTest/screenshots/`。
-- 当前构建文件为 `build/libs/mcgogame-0.5.14.jar`。
+- 当前构建文件为 `build/libs/mcgogame-0.5.15.jar`。
 - 本机提供 `.toolchain/shader-test.init.gradle` 和 `.toolchain/shader-test/` 作为可选的 Iris/光影环境。日常规则验证可先用默认客户端。
 - 看不到棋子、菱形或人物动作时，依次检查服务端提交、方块实体/负载或实体追踪、客户端数据接收、渲染坐标、渲染层和可见时段。多格棋盘可先核对锚点与朝向。
 - 棋魂或困难 AI 提示无结果时，核对服务器的引擎与权重是否同处一个配置目录、系统架构、可执行权限、KataGo 日志及当前落点是否合法。棋魂在分析期间盘面变化时需要重新请教。

@@ -113,6 +113,7 @@
   "mcgogame.kifu_tile_4": "lower right",
   "mcgogame.score_uncertain": "Undecided: %s",
   "mcgogame.score_judgment": "KataGo position estimate",
+  "mcgogame.score_continued_play": "Assumes continued play",
   "mcgogame.score_analyzing": "KataGo is analyzing…",
   "mcgogame.score_unavailable": "KataGo is unavailable",
   "mcgogame.score_exact": "Chinese area count",

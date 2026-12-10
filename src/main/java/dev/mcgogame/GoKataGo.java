@@ -79,7 +79,7 @@ final class GoKataGo {
             for (var entry : ownership) {
                 double value = entry.getAsDouble();
                 if (!Double.isFinite(value)) return GoAnalysis.UNAVAILABLE;
-                owners.append(value >= .55 ? '1' : value <= -.55 ? '2' : '0');
+                owners.append(GoAnalysis.encodeOwnership(value));
             }
             return new GoAnalysis(owners.toString(), (int) Math.round(10 * lead));
         } catch (RuntimeException invalid) {
@@ -97,7 +97,7 @@ final class GoKataGo {
         request.addProperty("boardYSize", game.size());
         request.addProperty("includeOwnership", true);
         request.addProperty("analysisPVLen", 1);
-        request.addProperty("maxVisits", 64);
+        request.addProperty("maxVisits", 128);
         GoKifu record = game.kifu();
         var setup = new JsonArray();
         var moves = new JsonArray();

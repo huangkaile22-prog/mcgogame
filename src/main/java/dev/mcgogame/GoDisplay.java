@@ -120,7 +120,7 @@ public final class GoDisplay extends BlockEntity {
             output.putString("dead", reading.dead());
             output.putInt("black", reading.blackPrisoners());
             output.putInt("white", reading.whitePrisoners());
-            output.putString("ownership", reading.analysis().ownership());
+            output.putString("ownership_strength", reading.analysis().ownership());
             output.putInt("black_lead_tenths", reading.analysis().blackLeadTenths());
         }
     }
@@ -133,7 +133,8 @@ public final class GoDisplay extends BlockEntity {
         height = input.getIntOr("height", 0);
         reading = input.getString("stones").map(stones -> new GoReading(stones, input.getStringOr("dead", ""),
             false, BlockPos.ZERO, input.getIntOr("black", 0), input.getIntOr("white", 0),
-            new GoAnalysis(input.getStringOr("ownership", ""), input.getIntOr("black_lead_tenths", 0)))).orElse(null);
+            input.getString("ownership_strength").map(ownership ->
+                new GoAnalysis(ownership, input.getIntOr("black_lead_tenths", 0))).orElse(GoAnalysis.PENDING))).orElse(null);
     }
 
     @Override

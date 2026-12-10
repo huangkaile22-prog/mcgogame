@@ -79,7 +79,8 @@ final class GoDisplayRenderer implements BlockEntityRenderer<GoDisplay, GoDispla
             for (int point = 0; point < state.board.points(); point++) {
                 float x = grid(GoBoard.x(point, state.board.size())), y = 3 - grid(GoBoard.z(point, state.board.size()));
                 int stone = GoGame.color(state.board.at(point));
-                int owner = state.estimate.territory().ownerAt(point);
+                float bias = state.reading.analysis().biasAt(point);
+                int owner = bias > 0 ? GoGame.BLACK : GoGame.WHITE;
                 if (stone != 0) {
                     for (int side = 0; side < 12; side++) {
                         double a = side * Math.PI / 6, b = (side + 1) * Math.PI / 6;
@@ -92,9 +93,12 @@ final class GoDisplayRenderer implements BlockEntityRenderer<GoDisplay, GoDispla
                         pixel(transform, vertices, x, y, .048f, color);
                     }
                 }
-                if (owner != 0 && (owner != stone || state.board.dead(point))) {
-                    quad(transform, vertices, x - .019f, y - .019f, x + .019f, y + .019f, .055f,
-                        owner == GoGame.BLACK ? 0xff464341 : 0xffffe9bd);
+                if (GoGrid.visibleBias(bias) && (owner != stone || state.board.dead(point))) {
+                    float spacing = grid(GoBoard.x(1, state.board.size())) - grid(GoBoard.x(0, state.board.size()));
+                    float half = spacing * (.165f + .12f * Math.abs(bias));
+                    int base = stone == 0 ? 0xffad895a : stone == GoGame.BLACK ? 0xff1c2024 : 0xfff7f3df;
+                    int tint = net.minecraft.util.ARGB.srgbLerp(GoGrid.markerOpacity(bias), base, GoGrid.markerColor(bias));
+                    quad(transform, vertices, x - half, y - half, x + half, y + half, .055f, tint);
                 }
             }
         });
@@ -102,6 +106,7 @@ final class GoDisplayRenderer implements BlockEntityRenderer<GoDisplay, GoDispla
         var score = state.estimate.territory().score();
         row(pose, queue, 2.76f, Component.translatable("mcgogame.display_title"), 0xff8de4d1);
         row(pose, queue, 2.47f, state.estimate.result(), 0xfff9da9b);
+        if (state.estimate.ready()) row(pose, queue, 2.29f, Component.translatable("mcgogame.score_continued_play"), 0xffa8bcc6);
         row(pose, queue, 2.12f, Component.translatable("mcgogame.display_colors"), 0xffa8bcc6);
         if (state.estimate.ready()) {
             row(pose, queue, 1.84f, Component.translatable("mcgogame.display_stones", score.blackStones(), score.whiteStones()), -1);

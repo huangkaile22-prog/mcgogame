@@ -313,6 +313,12 @@ public final class GoClientTest implements FabricClientGameTest {
         context.waitFor(client -> ((GoDisplay) client.level.getBlockEntity(screen)).reading().position().territory(false)
             .score().whiteStones() >= 1);
         context.waitFor(client -> ((GoDisplay) client.level.getBlockEntity(screen)).reading().analysis().ready());
+        context.runOnClient(client -> {
+            var analysis = ((GoDisplay) client.level.getBlockEntity(screen)).reading().analysis();
+            boolean hasWeakOwnership = java.util.stream.IntStream.range(0, GoGame.POINTS)
+                .mapToDouble(point -> Math.abs(analysis.biasAt(point))).anyMatch(bias -> bias >= .075 && bias < .55);
+            if (!hasWeakOwnership) throw new AssertionError("Spectator displays must receive weak ownership from KataGo");
+        });
         context.waitFor(client -> {
             GoGame game = GoFurniture.boardAt(client.level, origin).game();
             int latest = game.lastPlacedPoint();

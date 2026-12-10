@@ -80,14 +80,15 @@ final class GoReadingScreen extends Screen {
         graphics.fill(x, y, x + panel, bottom, 0xff27343b);
         graphics.fill(x + 4, y + 4, x + panel - 4, bottom - 4, 0xff111e23);
         graphics.text(font, title, x + 12, y + 11, 0xfff0eee1);
-        GoGrid.draw(graphics, position, x + 16, y + 32, -1, estimate.territory());
+        GoGrid.draw(graphics, position, x + 16, y + 32, -1, analysis);
         GoGame.Score score = settlement.territory().score();
         int textX = x + 159;
         graphics.text(font, label("score_judgment"), textX, y + 28, 0xff93b6a9);
         if (reading.desktop()) {
             graphics.text(font, estimate.result(), textX, y + 42, 0xff8de0b9);
             graphics.text(font, label(settlement.exact() ? "score_exact" : "score_early"), textX, y + 57, 0xffabc0b7);
-            if (settlement.exact()) graphics.text(font, settlement.result(), textX, y + 71, 0xffe9e6c9);
+            graphics.text(font, settlement.exact() ? settlement.result() : label("score_continued_play"),
+                textX, y + 71, 0xffe9e6c9);
         } else if (!estimate.ready()) {
             graphics.text(font, estimate.result(), textX, y + 42, 0xffabc0b7);
         }

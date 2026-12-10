@@ -1,5 +1,6 @@
 package dev.mcgogame.client;
 
+import dev.mcgogame.GoAnalysis;
 import dev.mcgogame.GoGame;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -10,7 +11,7 @@ final class GoGrid {
         draw(g, board, x, y, focus, null);
     }
 
-    static void draw(GuiGraphicsExtractor g, GoGame board, int x, int y, int focus, GoGame.Territory territory) {
+    static void draw(GuiGraphicsExtractor g, GoGame board, int x, int y, int focus, GoAnalysis analysis) {
         int edge = 126;
         g.fill(x - 6, y - 6, x + edge + 7, y + edge + 7, 0xffe4bd7b);
         for (int i = 0; i < board.size(); i++) {
@@ -27,8 +28,9 @@ final class GoGrid {
             int color = GoGame.color(board.at(point));
             int cx = x + offset(point % board.size(), board.size());
             int cy = y + offset(point / board.size(), board.size());
+            float bias = analysis == null ? 0 : analysis.biasAt(point);
             if (color == 0) {
-                if (territory != null && territory.ownerAt(point) != 0) marker(g, cx, cy, territory.ownerAt(point));
+                if (visibleBias(bias)) marker(g, cx, cy, bias, board.size());
                 continue;
             }
             int tone = color == GoGame.BLACK ? 0xff252932 : 0xfffcf5df;
@@ -37,17 +39,24 @@ final class GoGrid {
             g.fill(cx - radius + 1, cy - radius, cx + radius, cy + radius + 1, tone);
             if (board.dead(point) || point == focus) {
                 g.fill(cx - 1, cy - 1, cx + 2, cy + 2, board.dead(point) ? 0xffc14c41 : 0xff439e87);
-            } else if (territory != null && territory.ownerAt(point) != 0 && territory.ownerAt(point) != color) {
-                marker(g, cx, cy, territory.ownerAt(point));
+            } else if (visibleBias(bias) && (bias > 0 ? GoGame.BLACK : GoGame.WHITE) != color) {
+                marker(g, cx, cy, bias, board.size());
             }
         }
     }
 
     private static int offset(int line, int size) { return Math.round(line * 126f / (size - 1)); }
 
-    private static void marker(GuiGraphicsExtractor g, int x, int y, int owner) {
-        boolean black = owner == GoGame.BLACK;
-        g.fill(x - 2, y - 2, x + 2, y + 2, black ? 0xfffaead2 : 0xff494238);
-        g.fill(x - 1, y - 1, x + 1, y + 1, black ? 0xff171920 : 0xfffcfbf4);
+    static boolean visibleBias(float bias) { return Math.abs(bias) >= .075f; }
+
+    static float markerOpacity(float bias) { return .16f + .74f * Math.abs(bias); }
+
+    static int markerColor(float bias) { return bias > 0 ? 0xff181717 : 0xfffffaf0; }
+
+    private static void marker(GuiGraphicsExtractor g, int x, int y, float bias, int size) {
+        int width = Math.max(2, Math.round(126f / (size - 1) * (.33f + .24f * Math.abs(bias))));
+        int left = x - width / 2, top = y - width / 2;
+        int alpha = Math.round(255 * markerOpacity(bias)) << 24;
+        g.fill(left, top, left + width, top + width, alpha | (markerColor(bias) & 0xffffff));
     }
 }
