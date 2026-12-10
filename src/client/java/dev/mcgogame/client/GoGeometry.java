@@ -75,15 +75,7 @@ public final class GoGeometry {
         Vec3 lift = new Vec3(inverse.transform(new Vector3f(0, .14f, 0)));
         boolean right = player.getMainArm() == HumanoidArm.RIGHT;
         Vec3 rest = restGrip(right);
-        Vec3 grip;
-        if (age < 6) {
-            grip = rest.lerp(target.add(lift), ease(age / 6));
-        } else if (age < GRASP_TICK) {
-            grip = target.add(lift.scale(1 - ease((age - 6) / (GRASP_TICK - 6))));
-        } else {
-            double progress = ease((age - GRASP_TICK) / (PICKUP_TICKS - GRASP_TICK));
-            grip = target.lerp(rest, progress).add(lift.scale(Math.sin(Math.PI * progress)));
-        }
+        Vec3 grip = pickupGrip(rest, target, lift, age);
         float opening = age < GRASP_TICK ? (float) (1 - ease((age - 7) / 2)) : 0;
         renderHand(pose, queue, right, grip, opening);
         boolean grasped = age >= GRASP_TICK;
@@ -94,12 +86,26 @@ public final class GoGeometry {
         return true;
     }
 
-    private static double ease(double time) {
+    static double ease(double time) {
         double t = Math.clamp(time, 0, 1);
         return t * t * (3 - 2 * t);
     }
 
-    private static Vec3 restGrip(boolean right) {
+    static Vec3 placementGrip(Vec3 rest, Vec3 target, Vec3 lift, double age, int release, int duration) {
+        double pickupAge = age < release
+            ? net.minecraft.util.Mth.lerp(age / release, PICKUP_TICKS, GRASP_TICK)
+            : net.minecraft.util.Mth.lerp((age - release) / (duration - release), GRASP_TICK, 0);
+        return pickupGrip(rest, target, lift, pickupAge);
+    }
+
+    private static Vec3 pickupGrip(Vec3 rest, Vec3 target, Vec3 lift, double age) {
+        if (age < 6) return rest.lerp(target.add(lift), ease(age / 6));
+        if (age < GRASP_TICK) return target.add(lift.scale(1 - ease((age - 6) / (GRASP_TICK - 6))));
+        double progress = ease((age - GRASP_TICK) / (PICKUP_TICKS - GRASP_TICK));
+        return target.lerp(rest, progress).add(lift.scale(Math.sin(Math.PI * progress)));
+    }
+
+    static Vec3 restGrip(boolean right) {
         return new Vec3(right ? .18 : -.18, -.15, -.42);
     }
 

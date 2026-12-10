@@ -99,10 +99,19 @@ final class GoElderRenderer extends HumanoidMobRenderer<GoElder, GoElderRenderer
         state.seated = npc.getVehicle() instanceof GoSeat;
         state.side = npc.matchSide();
         state.opponent = npc.matchOpponent();
-        if (!state.side.equals(Component.empty())) state.nameTag = null;
+        double now = npc.level().getGameTime() + (double) partialTick;
+        if (!state.side.equals(Component.empty())) {
+            state.nameTag = null;
+            state.xRot = state.seated ? 22f : 29f;
+        }
+        double nodAge = now - npc.lastPlacement();
+        if (nodAge >= 0 && nodAge < 10) {
+            double nod = Math.sin(Math.PI * nodAge / 10);
+            state.xRot += (float) (12 * nod * nod);
+        }
         state.hand = null;
         state.carrying = false;
-        double age = npc.level().getGameTime() + (double) partialTick - npc.animationStart();
+        double age = now - npc.animationStart();
         int point = npc.animationPoint();
         if (point < 0 || age < 0 || age >= GoElder.PLACE_ANIMATION_TICKS) return;
         GoBoard board = GoFurniture.boardAt(npc.level(), npc.animationBoard());
@@ -114,15 +123,9 @@ final class GoElderRenderer extends HumanoidMobRenderer<GoElder, GoElderRenderer
         Vec3 rest = shoulder.add(forward.scale(.16)).add(0, -.51, 0);
         Vec3 target = board.surface(point, GoBoard.HEIGHT + .018).subtract(npc.getPosition(partialTick))
             .add(0, state.seated ? -SEAT_OFFSET : 0, 0);
-        Vec3 above = target.add(0, .14, 0);
         int release = GoElder.PLACE_RELEASE_TICK;
-        Vec3 grip;
-        if (age < 8) grip = rest.lerp(above, ease(age / 8));
-        else if (age < release) grip = above.lerp(target, ease((age - 8) / (release - 8)));
-        else {
-            double progress = (age - release) / (GoElder.PLACE_ANIMATION_TICKS - release);
-            grip = target.lerp(rest, ease(progress)).add(0, .16 * Math.sin(Math.PI * progress), 0);
-        }
+        Vec3 grip = GoGeometry.placementGrip(rest, target, new Vec3(0, .14, 0), age, release,
+            GoElder.PLACE_ANIMATION_TICKS);
         byte color = (byte) npc.animationColor();
         state.carrying = age < release && color != 0;
         state.hand = new GoBoardRenderer.Hand(shoulder, grip, TEXTURE, color, state.carrying ? .14f : .9f, true);
@@ -155,6 +158,4 @@ final class GoElderRenderer extends HumanoidMobRenderer<GoElder, GoElderRenderer
             pose.popPose();
         }
     }
-
-    private static double ease(double t) { return t * t * (3 - 2 * t); }
 }

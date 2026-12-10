@@ -1,5 +1,7 @@
 package dev.mcgogame.client;
 
+import static dev.mcgogame.client.GoGeometry.ease;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.mcgogame.GoBoard;
 import dev.mcgogame.GoGame;
@@ -86,17 +88,17 @@ public final class GoPlayerPlacement {
         var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
         var inverse = new Quaternionf(camera.rotation()).conjugate();
         boolean right = (player.getMainArm() == HumanoidArm.RIGHT) == move.action().mainHand();
-        Vec3 rest = new Vec3(right ? .18 : -.18, -.15, -.42);
+        Vec3 rest = GoGeometry.restGrip(right);
         Vec3 origin = board.surface(move.action().point(), GoBoard.HEIGHT + .016);
         Vec3 target = transform(inverse, origin.subtract(camera.position()));
         double depth = -target.z;
         if (depth < .08) return false;
         double reach = ease((target.length() - .55) / 2.6);
-        double handDepth = .44 + reach * .27;
+        double handDepth = Math.clamp(depth, .34, .44 + reach * .36);
         target = target.scale(handDepth / depth);
         target = new Vec3(Math.clamp(target.x, -.42, .42), Math.clamp(target.y, -.40, .24), -handDepth);
-        Vec3 normal = transform(inverse, normal(board.face())).multiply(1, 1, 0);
-        Vec3 grip = grip(normal, rest, target, age);
+        Vec3 lift = transform(inverse, normal(board.face()).scale(.14));
+        Vec3 grip = GoGeometry.placementGrip(rest, target, lift, age, GoBoard.RELEASE_TICK, GoBoard.ANIMATION_TICKS);
         GoGeometry.renderHand(pose, queue, right, grip, (float) ease((age - GoBoard.RELEASE_TICK) / 2));
         if (age < GoBoard.RELEASE_TICK) {
             GoGeometry.drawHeldStone(pose, queue, player, new ItemStack(McGo.stoneItem(move.action().stone())),
@@ -157,7 +159,8 @@ public final class GoPlayerPlacement {
         Vec3 rest = shoulder.add(forward.scale(.20)).add(0, -.47, 0);
         Vec3 target = board.surface(action.point(), GoBoard.HEIGHT + .016).subtract(player.getPosition(partialTick)).subtract(offset);
         Vec3 normal = normal(board.face());
-        Vec3 grip = grip(normal, rest, target, placingAge);
+        Vec3 grip = GoGeometry.placementGrip(rest, target, normal.scale(.14), placingAge,
+            GoBoard.RELEASE_TICK, GoBoard.ANIMATION_TICKS);
         boolean carrying = placingAge < GoBoard.RELEASE_TICK;
         var hand = new GoBoardRenderer.Hand(shoulder, grip, state.skin.body().texturePath(), action.stone(),
             carrying ? .14f : .9f, right);
@@ -172,14 +175,4 @@ public final class GoPlayerPlacement {
         return new Pose(hand, stone, stonePosition, scale, board.face(), state.skin.model() == PlayerModelType.SLIM);
     }
 
-    private static Vec3 grip(Vec3 normal, Vec3 rest, Vec3 target, double age) {
-        Vec3 above = target.add(normal.scale(.14));
-        int release = GoBoard.RELEASE_TICK;
-        if (age < 5) return rest.lerp(above, ease(age / 5));
-        if (age < release) return above.lerp(target, ease((age - 5) / (release - 5)));
-        double t = (age - release) / (GoBoard.ANIMATION_TICKS - release);
-        return target.lerp(rest, ease(t)).add(normal.scale(.15 * Math.sin(Math.PI * t)));
-    }
-
-    private static double ease(double t) { return t * t * (3 - 2 * t); }
 }

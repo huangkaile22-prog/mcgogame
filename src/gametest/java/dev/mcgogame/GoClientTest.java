@@ -22,7 +22,7 @@ public final class GoClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         AtomicReference<String> settlement = new AtomicReference<>();
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            if (message.getString().startsWith("Unfinished board. Settled by KataGo estimate:")) {
+            if (message.getString().startsWith("Unfinished board. Settled by position estimate:")) {
                 settlement.set(message.getString());
             }
         });
@@ -616,8 +616,20 @@ public final class GoClientTest implements FabricClientGameTest {
         }, 400);
         context.runOnClient(client -> client.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
             pos.getCenter().add(0, .35, 0)));
-        context.waitTicks(4);
+        context.waitFor(client -> {
+            var white = client.level.getEntitiesOfClass(GoElder.class, area, npc -> npc.rank() == 2).getFirst();
+            return client.getEntityRenderDispatcher().extractEntity(white, 0)
+                instanceof net.minecraft.client.renderer.entity.state.HumanoidRenderState pose && pose.xRot > 26;
+        });
         context.takeScreenshot("go-match-director");
+        context.waitTicks(12);
+        context.runOnClient(client -> {
+            var white = client.level.getEntitiesOfClass(GoElder.class, area, npc -> npc.rank() == 2).getFirst();
+            if (!(client.getEntityRenderDispatcher().extractEntity(white, 0)
+                instanceof net.minecraft.client.renderer.entity.state.HumanoidRenderState pose) || pose.xRot != 22) {
+                throw new AssertionError("The seated player must return to a steady pitch after one nod");
+            }
+        });
     }
 
     private static void directPlayer(ClientGameTestContext context, net.minecraft.world.phys.AABB area, int rank) {

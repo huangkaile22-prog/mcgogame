@@ -40,6 +40,8 @@ public final class GoElder extends Villager {
         GoElder.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Long> ANIMATION_START = SynchedEntityData.defineId(
         GoElder.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Long> LAST_PLACEMENT = SynchedEntityData.defineId(
+        GoElder.class, EntityDataSerializers.LONG);
     public static final int PLACE_RELEASE_TICK = 12, PLACE_ANIMATION_TICKS = 22;
     private static final int REST_TICKS = 20 * 60 * 10;
     private static final int[] RANK_WEIGHTS = {25, 21, 17, 12, 9, 7, 5, 3, 1};
@@ -69,6 +71,7 @@ public final class GoElder extends Villager {
         builder.define(ANIMATION_POINT, -1);
         builder.define(ANIMATION_COLOR, 0);
         builder.define(ANIMATION_START, -100L);
+        builder.define(LAST_PLACEMENT, -100L);
     }
 
     public int rank() { return entityData.get(RANK); }
@@ -78,6 +81,7 @@ public final class GoElder extends Villager {
     public int animationPoint() { return entityData.get(ANIMATION_POINT); }
     public int animationColor() { return entityData.get(ANIMATION_COLOR); }
     public long animationStart() { return entityData.get(ANIMATION_START); }
+    public long lastPlacement() { return entityData.get(LAST_PLACEMENT); }
 
     public void setRank(int rank) {
         int newRank = Math.clamp(rank, 1, 9);
@@ -371,6 +375,7 @@ public final class GoElder extends Villager {
         GoElder actor = guest != null && color == GoGame.WHITE ? guest : this;
         var placed = game.play(point, (byte) color, color);
         if (!placed.accepted()) return;
+        actor.entityData.set(LAST_PLACEMENT, now);
         int[] rewards = new int[GoGame.PALETTE_SIZE];
         for (byte stone : placed.captures()) rewards[stone]++;
         GoFurniture.dropStones(level, actor.blockPosition(), rewards);
