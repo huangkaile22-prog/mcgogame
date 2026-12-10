@@ -1,18 +1,16 @@
 package dev.mcgogame;
 
-import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
@@ -20,6 +18,8 @@ public final class GoDisplay extends BlockEntity {
     private BlockPos source;
     private int width, height;
     private GoReading reading;
+    private GoKifu observedRecord;
+    private CompletableFuture<GoAnalysis> pending;
 
     public GoDisplay(BlockPos pos, BlockState state) { super(McGo.DISPLAY, pos, state); }
 
@@ -44,6 +44,7 @@ public final class GoDisplay extends BlockEntity {
         anchor.width = width;
         anchor.height = height;
         anchor.reading = GoReading.from(board.game(), false);
+        anchor.observedRecord = null;
         anchor.sync();
         return true;
     }
@@ -78,14 +79,27 @@ public final class GoDisplay extends BlockEntity {
         if (wall == Wall.MISSING || (level.isLoaded(panel.source) && GoFurniture.boardAt(level, panel.source) == null)) {
             panel.source = null;
             panel.reading = null;
+            panel.observedRecord = null;
+            panel.pending = null;
             panel.sync();
             return;
         }
         if (wall != Wall.COMPLETE || !level.isLoaded(panel.source)) return;
         GoBoard board = GoFurniture.boardAt(level, panel.source);
         GoReading current = GoReading.from(board.game(), false);
-        if (!current.equals(panel.reading)) {
+        GoKifu record = board.game().kifu();
+        if (panel.reading == null || !current.equals(panel.reading.withAnalysis(GoAnalysis.PENDING))
+            || !record.equals(panel.observedRecord)) {
+            panel.observedRecord = record;
             panel.reading = current;
+            // The old result belongs to the previous board and will never be displayed.
+            panel.sync();
+        }
+        if (!panel.reading.analysis().pending() || panel.pending != null && !panel.pending.isDone()) return;
+        panel.pending = GoScoring.analysis(board.game());
+        if (panel.pending != null && panel.pending.isDone()) {
+            panel.reading = current.withAnalysis(panel.pending.join());
+            panel.pending = null;
             panel.sync();
         }
     }
@@ -106,6 +120,8 @@ public final class GoDisplay extends BlockEntity {
             output.putString("dead", reading.dead());
             output.putInt("black", reading.blackPrisoners());
             output.putInt("white", reading.whitePrisoners());
+            output.putString("ownership", reading.analysis().ownership());
+            output.putInt("black_lead_tenths", reading.analysis().blackLeadTenths());
         }
     }
 
@@ -116,7 +132,8 @@ public final class GoDisplay extends BlockEntity {
         width = input.getIntOr("width", 0);
         height = input.getIntOr("height", 0);
         reading = input.getString("stones").map(stones -> new GoReading(stones, input.getStringOr("dead", ""),
-            false, BlockPos.ZERO, input.getIntOr("black", 0), input.getIntOr("white", 0))).orElse(null);
+            false, BlockPos.ZERO, input.getIntOr("black", 0), input.getIntOr("white", 0),
+            new GoAnalysis(input.getStringOr("ownership", ""), input.getIntOr("black_lead_tenths", 0)))).orElse(null);
     }
 
     @Override

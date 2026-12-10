@@ -37,6 +37,8 @@ final class GoGrid {
             g.fill(cx - radius + 1, cy - radius, cx + radius, cy + radius + 1, tone);
             if (board.dead(point) || point == focus) {
                 g.fill(cx - 1, cy - 1, cx + 2, cy + 2, board.dead(point) ? 0xffc14c41 : 0xff439e87);
+            } else if (territory != null && territory.ownerAt(point) != 0 && territory.ownerAt(point) != color) {
+                marker(g, cx, cy, territory.ownerAt(point));
             }
         }
     }

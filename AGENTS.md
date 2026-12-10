@@ -2,7 +2,7 @@
 
 - [项目代码与逻辑手册](docs/PROJECT_GUIDE.md) 包含代码入口、交互链路、存档格式、网络消息、资源分布与验证方法。
 - [README](README.md) 面向游戏玩家，记录安装、玩法和合成。
-- 当前源码版本为 `0.5.13`，版本和依赖以 [gradle.properties](gradle.properties) 为准。面向 Minecraft Java 26.1.2，使用 Java 25、Fabric Loader 0.20.1、Fabric API 0.155.3+26.1.2、Fabric Loom 1.15.5。
+- 当前源码版本为 `0.5.14`，版本和依赖以 [gradle.properties](gradle.properties) 为准。面向 Minecraft Java 26.1.2，使用 Java 25、Fabric Loader 0.20.1、Fabric API 0.155.3+26.1.2、Fabric Loom 1.15.5。
 
 ## 接手时先找这里
 
@@ -11,7 +11,7 @@
 | 落子、提子、禁入点、重复盘面、盘面格式 | [GoGame](src/main/java/dev/mcgogame/GoGame.java)、[GoBoard](src/main/java/dev/mcgogame/GoBoard.java) |
 | 棋盘制作、路数和耗材 | [GoBoardMakerMenu](src/main/java/dev/mcgogame/GoBoardMakerMenu.java)、[GoBoardMakerScreen](src/client/java/dev/mcgogame/client/GoBoardMakerScreen.java) |
 | 右键、挂壁与多格棋盘、棋盒、蒲团、数子器 | [GoFurniture](src/main/java/dev/mcgogame/GoFurniture.java) |
-| 数子、势力与公告 | [GoInfluence](src/main/java/dev/mcgogame/GoInfluence.java)、[GoReading](src/main/java/dev/mcgogame/GoReading.java)、[GoScoreAnnounce](src/main/java/dev/mcgogame/GoScoreAnnounce.java) |
+| 数子、势力与公告 | [GoScoring](src/main/java/dev/mcgogame/GoScoring.java)、[GoReading](src/main/java/dev/mcgogame/GoReading.java)、[GoScoreAnnounce](src/main/java/dev/mcgogame/GoScoreAnnounce.java) |
 | 物品、方块、实体、通用网络注册 | [McGo](src/main/java/dev/mcgogame/McGo.java) |
 | 客户端接包、渲染与界面注册 | [GoClient](src/client/java/dev/mcgogame/client/GoClient.java) |
 | 棋魂跟随、召回与提示 | [GoSpirit](src/main/java/dev/mcgogame/GoSpirit.java)、[GoSpiritBoard](src/main/java/dev/mcgogame/GoSpiritBoard.java)、[GoSpiritRenderer](src/client/java/dev/mcgogame/client/GoSpiritRenderer.java) |

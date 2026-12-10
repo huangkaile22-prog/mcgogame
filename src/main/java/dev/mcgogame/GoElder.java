@@ -46,7 +46,7 @@ public final class GoElder extends Villager {
     private GoBoard board;
     private GoElder guest, host;
     private UUID opponent;
-    private boolean hallMember, playing;
+    private boolean hallMember, playing, scoring;
     private long nextMove, seenAt, readyAt, nextExhibition, angerUntil;
     private int revision, strikes;
     private CompletableFuture<Integer> pendingMove;
@@ -161,7 +161,9 @@ public final class GoElder extends Villager {
         }
         lookAtBoard(this);
         if (guest != null) lookAtBoard(guest);
-        if (plannedPoint < 0 && (guest != null || board.game().turn() == GoGame.WHITE) && now >= nextMove) move(level, now);
+        if (!scoring && plannedPoint < 0 && (guest != null || board.game().turn() == GoGame.WHITE) && now >= nextMove) {
+            move(level, now);
+        }
     }
 
     private boolean hasSpectators(ServerLevel level, int blocks) {
@@ -308,6 +310,10 @@ public final class GoElder extends Villager {
             GoFurniture.message(player, "rank_arriving");
             return false;
         }
+        if (scoring) {
+            GoFurniture.message(player, "score_analyzing");
+            return false;
+        }
         if (color == GoGame.BLACK && board.game().turn() == GoGame.BLACK) return true;
         tellCheating(player);
         return false;
@@ -321,7 +327,7 @@ public final class GoElder extends Villager {
     }
 
     void tellCheating(ServerPlayer player) {
-        if (!playing || !player.getUUID().equals(opponent)) return;
+        if (!playing || scoring || !player.getUUID().equals(opponent)) return;
         if (++strikes < 3) {
             say("rank_warning", strikes);
             return;
@@ -449,7 +455,7 @@ public final class GoElder extends Villager {
             else release();
         } else if (status == GoElderDialogue.MATCH && action == GoElderDialogue.Choice.COUNT) {
             conclude(player);
-        } else if (status == GoElderDialogue.MATCH && action == GoElderDialogue.Choice.PASS
+        } else if (status == GoElderDialogue.MATCH && !scoring && action == GoElderDialogue.Choice.PASS
             && board.game().pass(GoGame.BLACK)) {
             board.sync();
             updateMatchLabels(player.level());
@@ -486,9 +492,21 @@ public final class GoElder extends Villager {
     }
 
     private void conclude(ServerPlayer player) {
-        var score = GoInfluence.estimate(board.game()).score();
-        say("rank_result", GoReading.result(score));
-        finish(player.level(), player, score.blackMarginQuarters() > 0);
+        if (scoring) return;
+        scoring = true;
+        if (pendingMove != null) pendingMove.cancel(false);
+        pendingMove = null;
+        plannedPoint = -1;
+        entityData.set(ANIMATION_POINT, -1);
+        int matchRevision = revision;
+        var world = player.level();
+        GoScoring.settle(board.game()).thenAccept(result -> world.getServer().execute(() -> {
+            if (!isAlive() || isRemoved() || revision != matchRevision || board == null
+                || board.isRemoved() || board.elder() != this) return;
+            say("rank_result", result.settlement());
+            finish(world, world.getPlayerByUUID(opponent) instanceof ServerPlayer winner ? winner : null,
+                result.ready() && result.blackMarginTenths() > 0);
+        }));
     }
 
     private void finish(ServerLevel level, ServerPlayer player, boolean won) {
@@ -503,6 +521,7 @@ public final class GoElder extends Villager {
 
     private void release() {
         revision++;
+        scoring = false;
         if (pendingMove != null) pendingMove.cancel(false);
         pendingMove = null;
         plannedPoint = -1;

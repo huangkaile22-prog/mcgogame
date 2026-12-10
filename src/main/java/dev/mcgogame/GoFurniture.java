@@ -267,7 +267,7 @@ public class GoFurniture extends Block implements EntityBlock {
                     board.clear();
                     sound(world, pos, SoundEvents.BRUSH_GENERIC);
                 } else if (viewer) {
-                    ServerPlayNetworking.send(serverPlayer, GoReading.from(board.game(), false));
+                    GoReading.open(serverPlayer, board.game(), false, board.getBlockPos());
                 } else if (recorder) {
                     int tile = 0;
                     if (!fullRecord && board.span() > 1) {
@@ -296,7 +296,7 @@ public class GoFurniture extends Block implements EntityBlock {
                 if (board == null) {
                     message(player, "counter_no_board");
                 } else {
-                    ServerPlayNetworking.send(serverPlayer, GoReading.fromCounter(board.game(), pos));
+                    GoReading.open(serverPlayer, board.game(), true, pos);
                 }
             } else if (world.getBlockEntity(pos) instanceof GoBowl bowl && player.getMainHandItem().isEmpty()) {
                 ItemStack taken = bowl.peek(0);

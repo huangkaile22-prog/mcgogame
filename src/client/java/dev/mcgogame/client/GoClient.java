@@ -44,6 +44,9 @@ public final class GoClient implements ClientModInitializer {
             (hint, context) -> GoSpiritHints.receive(context.client(), hint));
         ClientPlayNetworking.registerGlobalReceiver(GoReading.TYPE, (reading, context) ->
             context.client().setScreen(new GoReadingScreen(reading)));
+        ClientPlayNetworking.registerGlobalReceiver(GoReading.Update.TYPE, (update, context) -> {
+            if (context.client().screen instanceof GoReadingScreen screen) screen.update(update.reading());
+        });
         ClientPlayNetworking.registerGlobalReceiver(GoKifuView.TYPE, (view, context) ->
             context.client().setScreen(new GoKifuScreen(view.recording())));
         net.minecraft.client.gui.screens.MenuScreens.register(McGo.RECORDER_MENU, GoRecorderScreen::new);

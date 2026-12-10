@@ -49,7 +49,7 @@ public final class GoGameTests {
             game.play(last, (byte) 4, GoGame.WHITE);
             helper.assertTrue(GoReading.from(game, true).position().size() == roads,
                 "Counting must see the true board size");
-            helper.assertTrue(GoInfluence.estimate(game).owners().length == game.points(),
+            helper.assertTrue(GoScoring.estimate(game, GoAnalysis.PENDING).territory().owners().length == game.points(),
                 "Influence must report one owner per intersection");
 
             var encoded = GoKifu.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, game.kifu()).getOrThrow();
@@ -420,16 +420,72 @@ public final class GoGameTests {
     private static int at(int x, int z) { return x + z * GoGame.SIZE; }
 
     @GameTest
-    public void openPositionShowsBothSpheresOfInfluence(GameTestHelper helper) {
+    public void openPositionUsesKataGoLeadAndOwnership(GameTestHelper helper) {
         byte[] stones = new byte[GoGame.POINTS];
         for (int p : new int[] {at(16, 2), at(10, 6), at(9, 8)}) stones[p] = 1;
         for (int p : new int[] {at(4, 1), at(2, 3), at(4, 6)}) stones[p] = 2;
         GoGame game = fixture(stones, GoGame.BLACK);
-        var estimate = GoInfluence.estimate(game);
-        helper.assertTrue(game.score(false).unassigned() == 355 && estimate.score().blackEmpty() > 0
-            && estimate.score().whiteEmpty() > 0, "An open board should show both influences without changing exact scoring");
-        helper.assertTrue(estimate.ownerAt(at(2, 2)) == GoGame.WHITE && estimate.ownerAt(at(16, 3)) == GoGame.BLACK
-            && estimate.ownerAt(at(17, 17)) == 0, "Corner influence and distant uncertainty must remain distinct");
+        char[] owners = new char[GoGame.POINTS];
+        java.util.Arrays.fill(owners, '0');
+        owners[at(2, 2)] = '2';
+        owners[at(16, 3)] = '1';
+        var analysis = new GoAnalysis(new String(owners), 32);
+        var estimate = GoScoring.count(game, analysis);
+        helper.assertTrue(!estimate.exact() && estimate.blackMarginTenths() == 32
+            && estimate.territory().score().blackEmpty() == 1 && estimate.territory().score().whiteEmpty() == 1,
+            "The winner and margin must come from KataGo even when the marked area is equal");
+        helper.assertTrue(estimate.territory().ownerAt(at(2, 2)) == GoGame.WHITE
+            && estimate.territory().ownerAt(at(16, 3)) == GoGame.BLACK
+            && estimate.territory().ownerAt(at(17, 17)) == 0, "Only KataGo-owned points should receive markers");
+        helper.assertTrue(!GoScoring.count(game, GoAnalysis.UNAVAILABLE).ready(),
+            "An unfinished board must have no result if KataGo is unavailable");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void settledAreaCountsEyesAndSharesSeki(GameTestHelper helper) {
+        byte[] stones = new byte[81];
+        for (int point = 0; point < stones.length; point++) stones[point] = (byte) (point % 9 < 5 ? 1 : 2);
+        stones[20] = stones[38] = stones[24] = stones[42] = 0;
+        var game = new GoGame(9);
+        game.load(java.util.Base64.getEncoder().encodeToString(stones), java.util.List.of(), "", GoGame.BLACK,
+            GoGame.Phase.PLAY, 0, 0);
+        var exact = GoScoring.count(game, GoAnalysis.UNAVAILABLE);
+        helper.assertTrue(exact.exact() && exact.blackArea() == 45 && exact.whiteArea() == 36
+            && exact.blackMarginTenths() == 15, "Chinese scoring counts living stones and eyes and subtracts komi");
+        stones[20] = stones[38] = 1;
+        stones[24] = stones[42] = 2;
+        stones[32] = stones[50] = 0;
+        game.load(java.util.Base64.getEncoder().encodeToString(stones), java.util.List.of(), "", GoGame.BLACK,
+            GoGame.Phase.PLAY, 0, 0);
+        var seki = GoScoring.count(game, GoAnalysis.UNAVAILABLE);
+        helper.assertTrue(seki.exact() && seki.blackArea() == 46 && seki.whiteArea() == 35
+            && seki.territory().score().unassigned() == 2, "Unfillable shared liberties must count half for each side");
+        stones[68] = 0;
+        game.load(java.util.Base64.getEncoder().encodeToString(stones), java.util.List.of(), "", GoGame.BLACK,
+            GoGame.Phase.PLAY, 0, 0);
+        helper.assertTrue(!GoScoring.count(game, GoAnalysis.UNAVAILABLE).exact(),
+            "Playable shared liberties must route unfinished games to KataGo");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void ownershipProtocolAndHistory(GameTestHelper helper) {
+        var game = new GoGame(9);
+        game.play(0, (byte) GoGame.BLACK, GoGame.BLACK);
+        game.play(80, (byte) GoGame.WHITE, GoGame.WHITE);
+        game.pass(GoGame.BLACK);
+        game.pass(GoGame.WHITE);
+        var query = com.google.gson.JsonParser.parseString(GoKataGo.ownershipQuery(game)).getAsJsonObject();
+        helper.assertTrue(query.getAsJsonArray("moves").toString().equals("[[\"B\",\"A9\"],[\"W\",\"J1\"]]"),
+            "Terminal passes must not force the analysis engine to score an unfinished game");
+        game.take(0);
+        query = com.google.gson.JsonParser.parseString(GoKataGo.ownershipQuery(game)).getAsJsonObject();
+        helper.assertTrue(query.getAsJsonArray("initialStones").toString().equals("[[\"W\",\"J1\"]]"),
+            "Manual edits must import the current position");
+        var analysis = GoKataGo.readOwnership("{\"rootInfo\":{\"scoreLead\":-7.54},\"ownership\":[1,0.1,-0.8]}", 3);
+        helper.assertTrue(analysis.ready() && analysis.blackLeadTenths() == -75 && analysis.ownership().equals("102"),
+            "Positive ownership belongs to black, and lead and ownership must retain the engine's perspective");
         helper.succeed();
     }
 

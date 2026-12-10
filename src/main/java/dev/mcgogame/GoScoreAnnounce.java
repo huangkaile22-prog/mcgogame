@@ -9,12 +9,13 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 
-public record GoScoreAnnounce(BlockPos counter, String stones, String dead) implements CustomPacketPayload {
+public record GoScoreAnnounce(BlockPos counter, String stones, String dead, boolean announce) implements CustomPacketPayload {
     public static final Type<GoScoreAnnounce> TYPE = new Type<>(McGo.id("announce_score"));
     public static final StreamCodec<ByteBuf, GoScoreAnnounce> CODEC = StreamCodec.composite(
         BlockPos.STREAM_CODEC, GoScoreAnnounce::counter,
         ByteBufCodecs.stringUtf8(512), GoScoreAnnounce::stones,
-        ByteBufCodecs.stringUtf8(64), GoScoreAnnounce::dead, GoScoreAnnounce::new
+        ByteBufCodecs.stringUtf8(64), GoScoreAnnounce::dead,
+        ByteBufCodecs.BOOL, GoScoreAnnounce::announce, GoScoreAnnounce::new
     );
 
     public void publish(ServerPlayer player) {
@@ -32,13 +33,29 @@ public record GoScoreAnnounce(BlockPos counter, String stones, String dead) impl
         }
         if (marked.length() > board.game().points()) return;
         // Use authoritative stones and verify that the transmitted selection consists of whole groups.
-        var position = new GoReading(stones, "", true, counter, 0, 0).position();
+        GoGame game = board.game();
+        var position = GoScoring.copy(game, "");
         for (int point = marked.nextSetBit(0); point >= 0; point = marked.nextSetBit(point + 1)) {
             if (!position.dead(point) && !position.markForCounting(point)) return;
         }
         if (!position.deadData().equals(dead)) return;
-        var message = GoReading.result(GoInfluence.estimate(position).score());
-        player.level().getServer().getPlayerList().broadcastSystemMessage(message, false);
+        if (!announce) {
+            GoReading.from(position, true, counter).updateWhenReady(player, GoScoring.request(position));
+            return;
+        }
+        var level = player.level();
+        var record = game.kifu();
+        GoScoring.settle(position).thenAccept(result -> level.getServer().execute(() -> {
+            if (player.level() != level || level.getPlayerByUUID(player.getUUID()) != player) return;
+            if (GoFurniture.boardForCounter(level, counter) != board || board.game() != game
+                || !game.boardData().equals(stones) || !game.kifu().equals(record)) {
+                GoFurniture.message(player, "score_refresh");
+            } else if (result.ready()) {
+                level.getServer().getPlayerList().broadcastSystemMessage(result.settlement(), false);
+            } else {
+                GoFurniture.message(player, "score_unavailable");
+            }
+        }));
     }
 
     @Override

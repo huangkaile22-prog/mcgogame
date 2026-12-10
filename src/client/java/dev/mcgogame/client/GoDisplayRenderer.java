@@ -6,8 +6,8 @@ import com.mojang.math.Axis;
 import dev.mcgogame.GoBoard;
 import dev.mcgogame.GoDisplay;
 import dev.mcgogame.GoGame;
-import dev.mcgogame.GoInfluence;
 import dev.mcgogame.GoReading;
+import dev.mcgogame.GoScoring;
 import dev.mcgogame.McGo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -33,7 +33,7 @@ final class GoDisplayRenderer implements BlockEntityRenderer<GoDisplay, GoDispla
     static final class State extends BlockEntityRenderState {
         GoReading reading;
         GoGame board;
-        GoGame.Territory estimate;
+        GoScoring.Evaluation estimate;
         float yaw, size;
     }
 
@@ -52,7 +52,7 @@ final class GoDisplayRenderer implements BlockEntityRenderer<GoDisplay, GoDispla
         BlockEntityRenderState.extractBase(display, state, overlay);
         if (display.reading() != null && !display.reading().equals(state.reading)) {
             state.board = display.reading().position();
-            state.estimate = GoInfluence.estimate(state.board);
+            state.estimate = GoScoring.estimate(state.board, display.reading().analysis());
         }
         state.reading = display.reading();
         state.yaw = -display.front().toYRot();
@@ -79,7 +79,7 @@ final class GoDisplayRenderer implements BlockEntityRenderer<GoDisplay, GoDispla
             for (int point = 0; point < state.board.points(); point++) {
                 float x = grid(GoBoard.x(point, state.board.size())), y = 3 - grid(GoBoard.z(point, state.board.size()));
                 int stone = GoGame.color(state.board.at(point));
-                int owner = state.estimate.ownerAt(point);
+                int owner = state.estimate.territory().ownerAt(point);
                 if (stone != 0) {
                     for (int side = 0; side < 12; side++) {
                         double a = side * Math.PI / 6, b = (side + 1) * Math.PI / 6;
@@ -91,26 +91,25 @@ final class GoDisplayRenderer implements BlockEntityRenderer<GoDisplay, GoDispla
                             y + .061f * (float) Math.sin(b), .048f, color);
                         pixel(transform, vertices, x, y, .048f, color);
                     }
-                } else if (owner != 0) {
-                    quad(transform, vertices, x - .019f, y - .019f, x + .019f, y + .019f, .034f,
+                }
+                if (owner != 0 && (owner != stone || state.board.dead(point))) {
+                    quad(transform, vertices, x - .019f, y - .019f, x + .019f, y + .019f, .055f,
                         owner == GoGame.BLACK ? 0xff464341 : 0xffffe9bd);
                 }
             }
         });
 
-        var score = state.estimate.score();
+        var score = state.estimate.territory().score();
         row(pose, queue, 2.76f, Component.translatable("mcgogame.display_title"), 0xff8de4d1);
-        int margin = score.blackMarginQuarters();
-        Component lead = margin == 0 ? Component.translatable("mcgogame.draw")
-            : Component.translatable(margin > 0 ? "mcgogame.display_black_lead" : "mcgogame.display_white_lead",
-                Math.abs(margin) / 2.0);
-        row(pose, queue, 2.47f, lead, 0xfff9da9b);
+        row(pose, queue, 2.47f, state.estimate.result(), 0xfff9da9b);
         row(pose, queue, 2.12f, Component.translatable("mcgogame.display_colors"), 0xffa8bcc6);
-        row(pose, queue, 1.84f, Component.translatable("mcgogame.display_stones", score.blackStones(), score.whiteStones()), -1);
-        row(pose, queue, 1.56f, Component.translatable("mcgogame.display_territory", score.blackEmpty(), score.whiteEmpty()), -1);
+        if (state.estimate.ready()) {
+            row(pose, queue, 1.84f, Component.translatable("mcgogame.display_stones", score.blackStones(), score.whiteStones()), -1);
+            row(pose, queue, 1.56f, Component.translatable("mcgogame.display_territory", score.blackEmpty(), score.whiteEmpty()), -1);
+            row(pose, queue, 1.0f, Component.translatable("mcgogame.display_area", score.black(), score.white()), -1);
+        }
         row(pose, queue, 1.28f, Component.translatable("mcgogame.display_captures",
             state.reading.blackPrisoners(), state.reading.whitePrisoners()), -1);
-        row(pose, queue, 1.0f, Component.translatable("mcgogame.display_area", score.black(), score.white()), -1);
         row(pose, queue, .68f, Component.translatable("mcgogame.display_komi"), 0xffa8bcc6);
         pose.popPose();
     }

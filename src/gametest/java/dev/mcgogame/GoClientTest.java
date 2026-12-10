@@ -20,6 +20,12 @@ import net.minecraft.world.phys.Vec3;
 public final class GoClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
+        AtomicReference<String> settlement = new AtomicReference<>();
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (message.getString().startsWith("Unfinished board. Settled by KataGo estimate:")) {
+                settlement.set(message.getString());
+            }
+        });
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getClientLevel().waitForChunksRender();
             AtomicReference<BlockPos> center = new AtomicReference<>();
@@ -109,6 +115,8 @@ public final class GoClientTest implements FabricClientGameTest {
                 if (count == 0) {
                     context.takeScreenshot("go-desktop-scoring");
                     context.clickScreenButton("Announce Result");
+                    context.waitFor(client -> settlement.get() != null);
+                    context.takeScreenshot("go-katago-scoring");
                 }
                 context.runOnClient(client -> client.setScreen(null));
             }
@@ -304,6 +312,7 @@ public final class GoClientTest implements FabricClientGameTest {
         context.waitFor(client -> GoFurniture.boardAt(client.level, origin).game().turn() == GoGame.WHITE);
         context.waitFor(client -> ((GoDisplay) client.level.getBlockEntity(screen)).reading().position().territory(false)
             .score().whiteStones() >= 1);
+        context.waitFor(client -> ((GoDisplay) client.level.getBlockEntity(screen)).reading().analysis().ready());
         context.waitFor(client -> {
             GoGame game = GoFurniture.boardAt(client.level, origin).game();
             int latest = game.lastPlacedPoint();

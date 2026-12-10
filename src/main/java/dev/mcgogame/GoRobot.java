@@ -29,6 +29,7 @@ public final class GoRobot extends BlockEntity {
     private int difficulty, color, session;
     private long nextMove, playerSeen;
     private CompletableFuture<Integer> calculation;
+    private boolean scoring;
     private int pendingPoint = -1;
     private Vec3 target;
     private long animationStart = -1000;
@@ -56,7 +57,7 @@ public final class GoRobot extends BlockEntity {
             if (option == GoRobotControl.STOP) {
                 announce("robot_stopped");
                 end();
-            } else if (option == GoRobotControl.PASS && board.game().turn() != color) {
+            } else if (!scoring && option == GoRobotControl.PASS && board.game().turn() != color) {
                 board.game().pass(board.game().turn());
                 board.sync();
                 afterMove();
@@ -110,6 +111,10 @@ public final class GoRobot extends BlockEntity {
             GoFurniture.message(requester, "robot_reserved");
             return false;
         }
+        if (scoring) {
+            GoFurniture.message(requester, "score_analyzing");
+            return false;
+        }
         if (stoneColor != color && board.game().turn() == stoneColor) return true;
         GoFurniture.message(requester, "robot_wait");
         return false;
@@ -118,8 +123,14 @@ public final class GoRobot extends BlockEntity {
     void afterMove() {
         if (!(level instanceof ServerLevel world) || board == null) return;
         if (board.game().passes() >= 2) {
-            announce("robot_result", GoReading.result(GoInfluence.estimate(board.game()).score()));
-            end();
+            if (scoring) return;
+            scoring = true;
+            int match = session;
+            GoScoring.settle(board.game()).thenAccept(result -> world.getServer().execute(() -> {
+                if (session != match || isRemoved() || board == null || board.isRemoved() || board.robot() != this) return;
+                announce("robot_result", result.settlement());
+                end();
+            }));
             return;
         }
         int turn = board.game().turn();
@@ -174,6 +185,7 @@ public final class GoRobot extends BlockEntity {
             end();
             return;
         }
+        if (scoring) return;
         if (pendingPoint >= 0) {
             if (now - animationStart >= RELEASE_TICK) {
                 int point = pendingPoint;
@@ -220,6 +232,7 @@ public final class GoRobot extends BlockEntity {
         if (board != null && board.robot() == this) board.setRobot(null);
         board = null;
         player = null;
+        scoring = false;
         session++;
         if (calculation != null) calculation.cancel(false);
         calculation = null;

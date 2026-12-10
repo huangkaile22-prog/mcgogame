@@ -303,6 +303,24 @@ public final class GoGame {
         return new Territory(new Score(stones[BLACK], stones[WHITE], counts[BLACK], counts[WHITE], counts[0]), owners);
     }
 
+    GoGame withoutDeadForCounting() {
+        var position = new GoGame(size);
+        for (int point = 0; point < points; point++) {
+            if (!dead.get(point)) position.board[point] = board[point];
+        }
+        return position;
+    }
+
+    boolean canFillDame(int point, int color) {
+        byte[] filling = board.clone();
+        filling[point] = (byte) color;
+        // Shared liberties in seki can be unplayable or immediately put the filling chain in atari.
+        for (int neighbor : neighbors[point]) {
+            if (color(filling[neighbor]) == opposite(color) && group(filling, neighbor).liberties.isEmpty()) return true;
+        }
+        return group(filling, point).liberties.cardinality() > 1;
+    }
+
     record Group(int[] members, BitSet liberties) {}
 
     private Group group(byte[] state, int start) {

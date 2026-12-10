@@ -205,6 +205,7 @@ public final class McGo implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(GoStonePlacement.TYPE, GoStonePlacement.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(GoSpiritHint.TYPE, GoSpiritHint.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(GoReading.TYPE, GoReading.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(GoReading.Update.TYPE, GoReading.Update.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(GoKifuView.TYPE, GoKifuView.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GoBowlTake.TYPE, GoBowlTake.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GoScoreAnnounce.TYPE, GoScoreAnnounce.CODEC);
