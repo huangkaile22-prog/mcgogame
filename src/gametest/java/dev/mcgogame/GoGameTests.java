@@ -144,6 +144,15 @@ public final class GoGameTests {
         menu.getSlot(GoBoardMakerMenu.WATER).set(new ItemStack(Items.WATER_BUCKET));
         helper.assertTrue(menu.clickMenuButton(player, GoBoardMakerMenu.CRAFT)
             && player.getInventory().countItem(McGo.GOMOKU_BOARD.asItem()) == 1, "Gomoku must remain craftable");
+        // Leave one slot: the board must be kept before returning the empty bucket.
+        for (int i = 0; i < 35; i++) player.getInventory().setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+        player.getInventory().setItem(35, ItemStack.EMPTY);
+        material.set(new ItemStack(Items.OAK_PLANKS, 2));
+        menu.getSlot(GoBoardMakerMenu.INK).set(new ItemStack(Items.INK_SAC, 3));
+        menu.getSlot(GoBoardMakerMenu.WATER).set(new ItemStack(Items.WATER_BUCKET));
+        helper.assertTrue(menu.clickMenuButton(player, GoBoardMakerMenu.CRAFT)
+            && player.getInventory().getItem(35).is(McGo.GOMOKU_BOARD.asItem()), "Last slot is for the board");
+        player.getInventory().setItem(0, ItemStack.EMPTY);
         world.removeBlock(pos, false);
         helper.assertTrue(!menu.stillValid(player), "Breaking the station must invalidate the session");
         menu.removed(player);

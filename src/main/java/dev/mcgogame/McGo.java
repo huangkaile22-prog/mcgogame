@@ -81,7 +81,7 @@ public final class McGo implements ModInitializer {
         for (String wood : WOODS) {
             registerBoards(boards, wood);
             String bowl = wood + "_go_bowl";
-            bowls.add(register(bowl, new GoFurniture(woodProperties(bowl), GoFurniture.Kind.BOWL)));
+            bowls.add(register(bowl, new GoFurniture.Stored(woodProperties(bowl), GoFurniture.Kind.BOWL)));
         }
         for (String metal : List.of("diamond", "gold", "iron")) registerBoards(boards, metal);
         BOARD = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id("board"),
@@ -259,7 +259,7 @@ public final class McGo implements ModInitializer {
             var properties = woodProperties(id);
             if (metal) properties.strength(3).sound(net.minecraft.world.level.block.SoundType.METAL);
             var block = kinds[i] == GoFurniture.Kind.GRAND_BOARD
-                ? new GoFurniture.Grand(properties) : new GoFurniture(properties, kinds[i]);
+                ? new GoFurniture.Grand(properties) : new GoFurniture.Stored(properties, kinds[i]);
             boards.add(register(id, block));
         }
         for (int roads : new int[]{9, 13}) {
@@ -267,7 +267,7 @@ public final class McGo implements ModInitializer {
                 String id = material + "_" + roads + names[i];
                 var properties = woodProperties(id);
                 if (metal) properties.strength(3).sound(net.minecraft.world.level.block.SoundType.METAL);
-                boards.add(register(id, new GoFurniture(properties, kinds[i], roads)));
+                boards.add(register(id, new GoFurniture.Stored(properties, kinds[i], roads)));
             }
         }
     }

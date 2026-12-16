@@ -43,3 +43,5 @@ fabricApi {
         enableClientGameTests = true
     }
 }
+
+apply from: 'gradle/inventory.gradle'

@@ -28,7 +28,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-public class GoFurniture extends Block implements EntityBlock {
+public class GoFurniture extends Block {
     public enum Kind { BOARD, BIG_BOARD, GIANT_BOARD, GRAND_BOARD, WALL_BOARD, BOWL, COUNTER, CUSHION }
 
     private static final VoxelShape BOARD_SHAPE = box(0, 0, 0, 16, 3, 16);
@@ -46,7 +46,20 @@ public class GoFurniture extends Block implements EntityBlock {
     }
     private static final IntegerProperty PART = IntegerProperty.create("part", 0, 8);
 
-    static final class Grand extends GoFurniture {
+    // Plain furniture (cushions and counters) has no block entity. Advertising one
+    // makes chunk loading try to restore a nonexistent entity at every seat.
+    static class Stored extends GoFurniture implements EntityBlock {
+        Stored(Properties properties, Kind kind) { this(properties, kind, GoGame.SIZE); }
+
+        Stored(Properties properties, Kind kind, int roads) { super(properties, kind, roads); }
+
+        @Override
+        public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+            return createStorage(pos, state);
+        }
+    }
+
+    static final class Grand extends Stored {
         private static final IntegerProperty GRAND_PART = IntegerProperty.create("part", 0, 24);
 
         Grand(Properties properties) { super(properties, Kind.GRAND_BOARD); }
@@ -73,7 +86,8 @@ public class GoFurniture extends Block implements EntityBlock {
 
     @Override
     protected MapCodec<? extends Block> codec() {
-        return simpleCodec(properties -> new GoFurniture(properties, kind, roads));
+        return simpleCodec(properties -> this instanceof Stored ? new Stored(properties, kind, roads)
+            : new GoFurniture(properties, kind, roads));
     }
 
     @Override
@@ -215,8 +229,7 @@ public class GoFurniture extends Block implements EntityBlock {
         };
     }
 
-    @Override
-    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+    final BlockEntity createStorage(BlockPos pos, BlockState state) {
         return switch (kind) {
             case BOARD, WALL_BOARD -> new GoBoard(pos, state);
             case BIG_BOARD, GIANT_BOARD, GRAND_BOARD -> part(state) == 0

@@ -72,15 +72,19 @@ public final class GoGeometry {
         Vec3 delta = pickup.target().subtract(camera.position());
         var inverse = new Quaternionf(camera.rotation()).conjugate();
         Vec3 target = new Vec3(inverse.transform(new Vector3f((float) delta.x, (float) delta.y, (float) delta.z)));
-        Vec3 lift = new Vec3(inverse.transform(new Vector3f(0, .14f, 0)));
+        if (-target.z < .08) return false;
+        Vec3 lift = new Vec3(inverse.transform(new Vector3f(0, .085f, 0)));
+        Vec3 contact = contactGrip(target);
         boolean right = player.getMainArm() == HumanoidArm.RIGHT;
         Vec3 rest = restGrip(right);
-        Vec3 grip = pickupGrip(rest, target, lift, age);
+        Vec3 grip = pickupGrip(rest, contact, lift, age);
         float opening = age < GRASP_TICK ? (float) (1 - ease((age - 7) / 2)) : 0;
-        renderHand(pose, queue, right, grip, opening);
         boolean grasped = age >= GRASP_TICK;
-        float scale = grasped ? net.minecraft.util.Mth.lerp((float) ease((age - GRASP_TICK) / (PICKUP_TICKS - GRASP_TICK)),
-            pickup.scale(), HELD_STONE_SCALE) : pickup.scale();
+        // Match the projected size at contact without dragging the wrist into the world.
+        float scale = grasped ? net.minecraft.util.Mth.lerp((float) ease((age - GRASP_TICK) / 6),
+            contactScale(target, contact, pickup.scale()), HELD_STONE_SCALE) : pickup.scale();
+        renderHand(pose, queue, right, grip, opening, pickup.stone(),
+            grasped ? scale : contactScale(target, contact, pickup.scale()));
         drawHeldStone(pose, queue, player, new ItemStack(McGo.stoneItem(pickup.stone())),
             grasped ? grip : target, scale, light);
         return true;
@@ -106,7 +110,18 @@ public final class GoGeometry {
     }
 
     static Vec3 restGrip(boolean right) {
-        return new Vec3(right ? .18 : -.18, -.15, -.42);
+        return new Vec3(right ? .214 : -.214, -.124, -.45);
+    }
+
+    static Vec3 contactGrip(Vec3 target) {
+        double reach = ease((target.length() - .55) / 2.6);
+        double depth = Math.clamp(-target.z, .36, .45 + reach * .32);
+        Vec3 projected = target.scale(depth / -target.z);
+        return new Vec3(Math.clamp(projected.x, -.42, .42), Math.clamp(projected.y, -.36, .24), -depth);
+    }
+
+    static float contactScale(Vec3 target, Vec3 contact, float worldScale) {
+        return (float) Math.clamp(worldScale * contact.z / target.z, .012, .066);
     }
 
     static void ring(PoseStack pose, SubmitNodeCollector queue, Vec3 center, int color, float span) {
@@ -166,45 +181,51 @@ public final class GoGeometry {
     public static void held(PoseStack pose, SubmitNodeCollector queue, AbstractClientPlayer player,
                             ItemStack stack, boolean right, int light) {
         Vec3 grip = restGrip(right);
-        renderHand(pose, queue, right, grip, 0);
+        renderHand(pose, queue, right, grip, 0, McGo.stone(stack), HELD_STONE_SCALE);
         drawHeldStone(pose, queue, player, stack, grip, HELD_STONE_SCALE, light);
     }
 
     static void renderHand(PoseStack pose, SubmitNodeCollector queue,
-                                   boolean right, Vec3 grip, float opening) {
+                                   boolean right, Vec3 grip, float opening, byte stone, float scale) {
         double side = right ? 1 : -1;
-        Vec3 wrist = grip.add(side * .085, -.059, .075);
-        Vec3 shoulder = new Vec3(side * .52, -.54, -.38);
-        Vec3 elbow = shoulder.lerp(wrist, .48).add(side * .025, -.035, 0);
-        var layer = RenderTypes.entityTranslucent(McGo.id("textures/display/pixel.png"));
+        Vec3 wrist = grip.add(side * .101, -.049, .054);
+        Vec3 shoulder = new Vec3(side * .51, -.49, -.32);
+        Vec3 elbow = shoulder.lerp(wrist, .55).add(side * .046, -.046, -.025);
+        var layer = RenderTypes.entityCutoutCull(McGo.id("textures/display/pixel.png"));
         queue.submitCustomGeometry(pose, layer, (view, vertices) -> {
-            armPart(view, vertices, shoulder, elbow, .077, .059);
-            armPart(view, vertices, elbow, wrist, .064, .052);
-            armPart(view, vertices, grip.add(side * .029, -.011, .015), grip.add(side * .09, -.069, .075),
-                .054, .033);
-            float release = Math.clamp(opening, 0, 1);
-            fingerPart(view, vertices, grip.add(side * .042, .007, .014), side, -.13 - release * .18, .047);
-            fingerPart(view, vertices, grip.add(side * .041, -.018, .020), side, .10 + release * .18, .044);
-            fingerPart(view, vertices, grip.add(side * .051, -.022, .030), side, .44, .031);
-            fingerPart(view, vertices, grip.add(side * .054, -.029, .036), side, .56, .026);
-            fingerPart(view, vertices, grip.add(side * .055, -.044, .018), side, -.48, .030);
+            // Overlap the tapered wrist and cuff so no seam opens during extension.
+            armPart(view, vertices, shoulder, elbow.lerp(wrist, .12), .114, .091, 0x41596a);
+            armPart(view, vertices, elbow, wrist, .084, .069, 0xca8b64);
+            armPart(view, vertices, elbow.lerp(wrist, .08), elbow.lerp(wrist, .31), .102, .084, 0x617c85);
+            armPart(view, vertices, elbow.lerp(wrist, .29), elbow.lerp(wrist, .35), .104, .086, 0xd7bf90);
+            armPart(view, vertices, wrist.lerp(elbow, .08), grip.add(side * .039, -.005, .012),
+                .069, .045, 0xda9c73);
+            double gap = .005 + halfHeight(stone) * scale + .011 * Math.clamp(opening, 0, 1);
+            // Middle finger above, index below. The remaining fingers curl back under the palm.
+            digit(view, vertices, grip, side, .054, .017, .013, .027, .021, .005, -.004, gap, 0, .016);
+            digit(view, vertices, grip, side, .049, -.012, .009, .025, -.020, .003, .002, -gap, 0, .015);
+            digit(view, vertices, grip, side, .057, -.018, .022, .035, -.037, .025, .049, -.047, .027, .015);
+            digit(view, vertices, grip, side, .072, -.029, .032, .054, -.046, .036, .065, -.054, .039, .013);
+            digit(view, vertices, grip, side, .078, -.031, .023, .060, -.041, .033, .042, -.034, .030, .020);
         });
+    }
+
+    private static void digit(PoseStack.Pose pose, VertexConsumer vertices, Vec3 grip, double side,
+                              double x, double y, double z, double jx, double jy, double jz,
+                              double tx, double ty, double tz, double width) {
+        Vec3 start = grip.add(side * x, y, z);
+        Vec3 joint = grip.add(side * jx, jy, jz);
+        Vec3 tip = grip.add(side * tx, ty, tz);
+        armPart(pose, vertices, start, start.lerp(joint, 1.12), width, width, 0xda9c73);
+        armPart(pose, vertices, joint.lerp(tip, -.12), tip, width * .89, width * .91, 0xe8b48c);
     }
 
     private static SkinSample handSample(boolean right) {
         return new SkinSample((right ? 45.5f : 37.5f) / 64, (right ? 30.5f : 62.5f) / 64);
     }
 
-    private static void fingerPart(PoseStack.Pose pose, VertexConsumer vertices, Vec3 start, double side,
-                                   double pitch, double length) {
-        Vec3 joint = start.add(-side * Math.cos(pitch) * length * .55, -Math.sin(pitch) * length * .55, 0);
-        Vec3 end = joint.add(-side * Math.cos(pitch + .16) * length * .45, -Math.sin(pitch + .16) * length * .45, -.004);
-        armPart(pose, vertices, start, joint, .011, .012);
-        armPart(pose, vertices, joint, end, .010, .011);
-    }
-
     private static void armPart(PoseStack.Pose pose, VertexConsumer vertices, Vec3 from, Vec3 to, double width,
-                                double depth) {
+                                double depth, int base) {
         // Build the hand in camera space without a scale or an axis rotation near the projection plane.
         Vec3 forward = to.subtract(from).normalize();
         Vec3 across = forward.cross(new Vec3(0, 0, 1)).normalize().scale(width * .5);
@@ -217,7 +238,9 @@ public final class GoGeometry {
         for (int[] face : FACES) {
             Vec3 normal = corners[face[1]].subtract(corners[face[0]])
                 .cross(corners[face[2]].subtract(corners[face[0]])).normalize();
-            int tint = normal.y > .45 ? 0xffb88360 : normal.y < -.45 ? 0xff87583e : 0xffa47151;
+            double light = .82 + .16 * normal.y + .08 * normal.z;
+            int tint = 0xff000000 | ((int) ((base >> 16) * light) << 16)
+                | ((int) ((base >> 8 & 255) * light) << 8) | (int) ((base & 255) * light);
             for (int i = 0; i < face.length; i++) {
                 Vec3 point = corners[face[i]];
                 float u = 0.5f + (i < 2 ? -.019f : .019f);
@@ -229,13 +252,18 @@ public final class GoGeometry {
         }
     }
 
+    // Model bases sit at y=1/16. Keep the centre of either profile between the fingertips.
+    private static double halfHeight(byte stone) {
+        return dev.mcgogame.GoGame.doubleConvex(stone) ? .281 : .112;
+    }
+
     static void drawHeldStone(PoseStack pose, SubmitNodeCollector queue, AbstractClientPlayer player,
                                       ItemStack stack, Vec3 center, float scale, int light) {
         var state = new ItemStackRenderState();
         Minecraft.getInstance().getItemModelResolver().updateForTopItem(state, stack,
             ItemDisplayContext.NONE, player.level(), player, 0);
         pose.pushPose();
-        pose.translate(center.x, center.y + .25 * scale, center.z);
+        pose.translate(center.x, center.y + (dev.mcgogame.GoStoneBoard.STONE_MODEL_OFFSET - halfHeight(McGo.stone(stack))) * scale, center.z);
         pose.scale(scale, scale, scale);
         state.submit(pose, queue, light, OverlayTexture.NO_OVERLAY, 0);
         pose.popPose();
@@ -265,6 +293,8 @@ public final class GoGeometry {
             beam(pose, queue, elbow, wrist.subtract(flat.scale(.065)), .167f, 0xff31615c, light);
             beam(pose, queue, wrist.subtract(flat.scale(.085)), wrist.subtract(flat.scale(.05)),
                 .169f, 0xffb39055, light);
+            segment(pose, queue, hand.skin(), wrist.subtract(flat.scale(.06)), wrist.add(flat.scale(.02)),
+                .069f, light, palm);
         } else if (playerArmWidth > 0) {
             float v = (hand.right() ? 22.5f : 54.5f) / 64;
             segment(pose, queue, hand.skin(), hand.shoulder(), elbow, playerArmWidth, light, new SkinSample(palm.u(), v));

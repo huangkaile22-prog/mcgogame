@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "minecraft:block/sandstone_top",
-    "edge": "minecraft:block/birch_planks",
-    "paper": "minecraft:block/white_terracotta",
-    "cream": "minecraft:block/sandstone_top",
-    "fold": "minecraft:block/white_concrete",
+    "particle": "minecraft:block/prismarine",
+    "edge": "minecraft:block/warped_planks",
+    "paper": "minecraft:block/light_blue_terracotta",
+    "cream": "minecraft:block/light_blue_concrete",
+    "fold": "minecraft:block/prismarine_bricks",
     "ink": "minecraft:block/brown_terracotta",
     "black": "minecraft:block/black_concrete",
     "white": "minecraft:block/calcite",

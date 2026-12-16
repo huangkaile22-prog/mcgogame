@@ -82,6 +82,7 @@
   "mcgogame.score_area": "Total area",
   "mcgogame.score_shared": "Shared points: %s",
   "mcgogame.score_komi": "Komi: 3.75 stones (7.5 pts)",
+  "mcgogame.score_legend": "Red: dead / squares: area",
   "mcgogame.score_mark": "Click groups to mark dead",
   "mcgogame.score_announce": "Announce Result",
   "mcgogame.score_refresh": "The board changed. Reopen the scoring station.",
@@ -456,7 +457,7 @@
   "mcgogame.board_maker.ink": "Ink Sac",
   "mcgogame.board_maker.water": "Water",
   "mcgogame.board_maker.craft": "Make Board",
-  "mcgogame.board_maker.cost": "%s material + %s ink + water",
-  "mcgogame.board_maker.needs_material": "Insert planks, iron ingots, gold ingots or diamonds",
+  "mcgogame.board_maker.cost": "%s base + %s ink + water",
+  "mcgogame.board_maker.needs_material": "Use planks, ingots (iron or gold) or diamonds",
   "mcgogame.board_maker.needs_oak": "Gomoku requires oak planks"
 }

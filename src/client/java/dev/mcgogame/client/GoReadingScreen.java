@@ -16,7 +16,7 @@ final class GoReadingScreen extends Screen {
     private final GoReading reading;
     private final GoGame position;
     private GoAnalysis analysis;
-    private GoScoring.Evaluation estimate, settlement;
+    private GoScoring.Evaluation settlement;
 
     GoReadingScreen(GoReading reading) {
         super(Component.translatable(reading.desktop() ? "block.mcgogame.go_counter" : "mcgogame.viewer_title"));
@@ -26,6 +26,8 @@ final class GoReadingScreen extends Screen {
         recount();
     }
 
+    private Button announce;
+
     private int panelWidth() { return 314; }
     private int panelHeight() { return reading.desktop() ? 198 : 174; }
     private int left() { return (width - panelWidth()) / 2; }
@@ -34,7 +36,7 @@ final class GoReadingScreen extends Screen {
     @Override
     protected void init() {
         if (!reading.desktop()) return;
-        addRenderableWidget(Button.builder(label("score_announce"), button -> send(true))
+        announce = addRenderableWidget(Button.builder(label("score_announce"), button -> send(true))
             .bounds(left() + 159, top() + 171, 141, 19).build());
     }
 
@@ -50,8 +52,7 @@ final class GoReadingScreen extends Screen {
     }
 
     private void recount() {
-        estimate = GoScoring.estimate(position, analysis);
-        settlement = reading.desktop() ? GoScoring.count(position, analysis) : estimate;
+        settlement = reading.desktop() ? GoScoring.count(position, analysis) : GoScoring.estimate(position, analysis);
     }
 
     @Override
@@ -77,33 +78,48 @@ final class GoReadingScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         int x = left(), y = top(), panel = panelWidth();
         int bottom = y + panelHeight();
-        graphics.fill(x, y, x + panel, bottom, 0xff27343b);
+        graphics.fill(x, y, x + panel, bottom, 0xff527069);
         graphics.fill(x + 4, y + 4, x + panel - 4, bottom - 4, 0xff111e23);
+        graphics.fill(x + 4, y + 4, x + panel - 4, y + 23, 0xff1c3537);
+        graphics.fill(x + 5, y + 8, x + 7, y + 19, 0xffe4bd7b);
         graphics.text(font, title, x + 12, y + 11, 0xfff0eee1);
-        GoGrid.draw(graphics, position, x + 16, y + 32, -1, analysis);
+        GoGrid.draw(graphics, position, x + 16, y + 32, -1, settlement);
         GoGame.Score score = settlement.territory().score();
         int textX = x + 159;
-        graphics.text(font, label("score_judgment"), textX, y + 28, 0xff93b6a9);
-        if (reading.desktop()) {
-            graphics.text(font, estimate.result(), textX, y + 42, 0xff8de0b9);
-            graphics.text(font, label(settlement.exact() ? "score_exact" : "score_early"), textX, y + 57, 0xffabc0b7);
-            graphics.text(font, settlement.exact() ? settlement.result() : label("score_continued_play"),
-                textX, y + 71, 0xffe9e6c9);
-        } else if (!estimate.ready()) {
-            graphics.text(font, estimate.result(), textX, y + 42, 0xffabc0b7);
-        }
-        int start = y + (reading.desktop() ? 88 : 60);
         boolean ready = settlement.ready();
+        graphics.fill(textX - 3, y + 27, textX + 145, y + 56, 0xff1b3033);
+        graphics.text(font, label(settlement.exact() ? "score_exact" : "score_judgment"), textX, y + 30, 0xffe9d4a4);
+        if (reading.desktop() || !ready) {
+            graphics.text(font, settlement.result(), textX, y + 43, 0xff8de0b9);
+        } else {
+            graphics.text(font, label("score_continued_play"), textX, y + 43, 0xffabc0b7);
+        }
+        if (reading.desktop()) {
+            announce.active = ready;
+            graphics.text(font, label(settlement.exact() ? "score_mark" : "score_continued_play"),
+                textX, y + 61, 0xffabc0b7);
+        }
+        int start = y + (reading.desktop() ? 85 : 70);
+        graphics.fill(textX - 3, start + 42, textX + 145, start + 57, 0xff243c3c);
         row(graphics, textX, start, "score_stones", score.blackStones(), score.whiteStones(), ready);
         row(graphics, textX, start + 15, "score_empty", score.blackEmpty(), score.whiteEmpty(), ready);
         row(graphics, textX, start + 30, "score_prisoners", reading.blackPrisoners(), reading.whitePrisoners(), true);
         row(graphics, textX, start + 45, "score_area", settlement.blackArea(), settlement.whiteArea(), ready);
-        if (ready) graphics.text(font, Component.translatable(
-            settlement.exact() ? "mcgogame.score_shared" : "mcgogame.score_uncertain", score.unassigned()),
-            textX, start + 60, 0xffabc0b7);
+        if (ready) {
+            int total = position.points();
+            int black = (int) Math.round(141 * settlement.blackArea() / total);
+            int white = (int) Math.round(141 * settlement.whiteArea() / total);
+            int bar = start + 75;
+            graphics.fill(textX, bar, textX + 141, bar + 5, 0xff977548);
+            graphics.fill(textX, bar, textX + black, bar + 5, 0xff02040a);
+            graphics.fill(textX + 141 - white, bar, textX + 141, bar + 5, 0xfffff3dc);
+            graphics.text(font, Component.translatable(
+                settlement.exact() ? "mcgogame.score_shared" : "mcgogame.score_uncertain", score.unassigned()),
+                textX, start + 60, 0xffabc0b7);
+        }
         if (reading.desktop()) {
-            graphics.text(font, label("score_komi"), x + 11, y + 165, 0xffabc0b7);
-            graphics.text(font, label("score_mark"), x + 11, y + 178, 0xffabc0b7);
+            graphics.text(font, label("score_komi"), x + 11, y + 168, 0xffabc0b7);
+            graphics.text(font, label(settlement.exact() ? "score_legend" : "score_mark"), x + 11, y + 181, 0xffabc0b7);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }

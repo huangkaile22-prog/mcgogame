@@ -1,6 +1,6 @@
 package dev.mcgogame.client;
 
-import dev.mcgogame.GoAnalysis;
+import dev.mcgogame.GoScoring;
 import dev.mcgogame.GoGame;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -11,8 +11,9 @@ final class GoGrid {
         draw(g, board, x, y, focus, null);
     }
 
-    static void draw(GuiGraphicsExtractor g, GoGame board, int x, int y, int focus, GoAnalysis analysis) {
+    static void draw(GuiGraphicsExtractor g, GoGame board, int x, int y, int focus, GoScoring.Evaluation evaluation) {
         int edge = 126;
+        g.fill(x - 7, y - 7, x + edge + 8, y + edge + 8, 0xff966536);
         g.fill(x - 6, y - 6, x + edge + 7, y + edge + 7, 0xffe4bd7b);
         for (int i = 0; i < board.size(); i++) {
             g.horizontalLine(x, x + edge, y + offset(i, board.size()), 0xff77603f);
@@ -28,15 +29,25 @@ final class GoGrid {
             int color = GoGame.color(board.at(point));
             int cx = x + offset(point % board.size(), board.size());
             int cy = y + offset(point / board.size(), board.size());
-            float bias = analysis == null ? 0 : analysis.biasAt(point);
+            float bias = 0;
+            if (evaluation != null) {
+                int owner = evaluation.territory().ownerAt(point);
+                bias = evaluation.exact() ? (owner == GoGame.BLACK ? 1 : owner == GoGame.WHITE ? -1 : 0)
+                    : evaluation.analysis().biasAt(point);
+            }
             if (color == 0) {
                 if (visibleBias(bias)) marker(g, cx, cy, bias, board.size());
                 continue;
             }
             int tone = color == GoGame.BLACK ? 0xff252932 : 0xfffcf5df;
             int radius = (edge / (board.size() - 1) - 1) / 2;
-            g.fill(cx - radius, cy - radius + 1, cx + radius + 1, cy + radius, tone);
-            g.fill(cx - radius + 1, cy - radius, cx + radius, cy + radius + 1, tone);
+            int rim = color == GoGame.BLACK ? 0xff10141d : 0xffb59367;
+            for (int dy = -radius; dy <= radius; dy++) {
+                int dx = (int) Math.sqrt((radius + .35) * (radius + .35) - dy * dy);
+                g.fill(cx - dx, cy + dy, cx + dx + 1, cy + dy + 1, dy == radius ? rim : tone);
+            }
+            g.fill(cx - radius / 2, cy - radius / 2, cx, cy - radius / 2 + 1,
+                color == GoGame.BLACK ? 0xff60697a : 0xffffffff);
             if (board.dead(point) || point == focus) {
                 g.fill(cx - 1, cy - 1, cx + 2, cy + 2, board.dead(point) ? 0xffc14c41 : 0xff439e87);
             } else if (visibleBias(bias) && (bias > 0 ? GoGame.BLACK : GoGame.WHITE) != color) {

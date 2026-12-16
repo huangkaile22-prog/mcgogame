@@ -82,6 +82,7 @@
   "mcgogame.score_area": "合计（子）",
   "mcgogame.score_shared": "公共空点 %s",
   "mcgogame.score_komi": "黑贴 3¾ 子（7.5 目）",
+  "mcgogame.score_legend": "红点为死棋，方块为围空",
   "mcgogame.score_mark": "点选棋块标记死棋",
   "mcgogame.score_announce": "公告当前结果",
   "mcgogame.score_refresh": "棋盘已变化，请重新打开数子器",

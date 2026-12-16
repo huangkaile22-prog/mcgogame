@@ -1,0 +1,109 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.awt.Color
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+
+// Only the GUI uses sprites. Keep the original item model for all other contexts.
+def assets = file('src/main/resources/assets/mcgogame')
+tasks.named('processResources') {
+    inputs.file('gradle/inventory.gradle')
+    doLast {
+        def out = new File(destinationDir, 'assets/mcgogame')
+        new File(out, 'textures/item/gui').mkdirs()
+        new File(out, 'models/item/gui').mkdirs()
+        def colors = [oak:0xd9a967, spruce:0x99643b, birch:0xeee1a4, jungle:0xbf8659,
+            acacia:0xe78045, dark_oak:0x754832, mangrove:0xa54640, cherry:0xffbac3,
+            pale_oak:0xe3dfd3, bamboo:0xdbc644, crimson:0xa34870, warped:0x3aab9b,
+            diamond:0x46ebed, gold:0xffcd32, iron:0xc4cfdb]
+        def digits = ['75557','26227','71747','71717','55711','74717','74757','71111','75757','75717']
+        def publish = { String id, Closure draw ->
+            def original = new JsonSlurper().parse(new File(assets, "items/${id}.json"))
+            def image = new BufferedImage(16,16,BufferedImage.TYPE_INT_ARGB)
+            def g = image.createGraphics()
+            def rect = { int x,int y,int w,int h,int rgb ->
+                g.color = new Color(rgb)
+                g.fillRect(x,y,w,h)
+            }
+            def number = { int x,int n,int bg ->
+                rect(x,0,n>9 ? 9 : 5,7,bg)
+                n.toString().each { ch ->
+                    def rows = digits[ch.toInteger()]
+                    for(int j=0;j<5;j++) for(int i=0;i<3;i++)
+                        if ((rows.substring(j,j+1).toInteger() & (4 >> i)) != 0) rect(x+i+1,j+1,1,1,0xfff6da)
+                    x += 4
+                }
+            }
+            draw(rect,number)
+            g.dispose()
+            ImageIO.write(image,'png',new File(out,"textures/item/gui/${id}.png"))
+            String path = "mcgogame:item/gui/${id}"
+            new File(out,"models/item/gui/${id}.json").text = JsonOutput.toJson(
+                [parent:'minecraft:item/generated', textures:[layer0:path]])
+            original.model = [type:'minecraft:select',property:'minecraft:display_context',
+                cases:[[when:'gui',model:[type:'minecraft:model',model:path]]],fallback:original.model]
+            new File(out,"items/${id}.json").text = JsonOutput.toJson(original)
+        }
+        colors.each { wood, base ->
+            [9,13,19].each { roads ->
+                def sizes = roads == 19 ? ['':1,big_:2,giant_:3,grand_:5,wall_:0] : ['':1,big_:2]
+                sizes.each { prefix, span ->
+                    publish(wood + (roads == 19 ? '_' : "_${roads}_") + prefix + 'go_board') { r, num ->
+                        r(0,2,16,13,0x31221d)
+                        r(1,3,14,11,new Color(base).darker().getRGB())
+                        r(1,2,14,10,base)
+                        r(1,2,14,1,new Color(base).brighter().getRGB())
+                        int step = roads == 9 ? 4 : roads == 13 ? 3 : 2
+                        int ink = ['dark_oak','mangrove','crimson'].contains(wood) ? 0xf2c083 : 0x674127
+                        for(int i=2;i<15;i+=step) r(i,3,1,8,ink)
+                        for(int i=3;i<11;i+=step) r(2,i,13,1,ink)
+                        num(0,roads,0x232734)
+                        if(span==0) {
+                            r(11,0,5,7,0x6a3651)
+                            r(12,1,3,4,0xffffff)
+                            r(13,2,1,2,0x6a3651)
+                        } else num(11,span,[0,0x485763,0x13615c,0x364fa1,0,0xa3312c][span])
+                    }
+                }
+            }
+        }
+        for(int rank=1;rank<=9;rank++) {
+            publish("go_player_${rank}") { r,num ->
+                int coat = rank<4 ? 0x368575 : rank<8 ? 0x324783 : 0x982c3a
+                r(5,0,4,2,0x281f25)
+                r(2,2,10,12,0x281f25)
+                r(3,5,8,6,0xf0bb88)
+                r(4,7,1,2,0x331e1e)
+                r(9,7,1,2,0x331e1e)
+                r(2,3,10,2,rank==9 ? 0xde3323 : rank==8 ? 0x15151c : 0xfff7da)
+                r(1,12,12,4,coat)
+                r(4,11,6,2,0xffdfac)
+                r(6,13,2,2,0xffdfac)
+                num(11,rank,coat)
+            }
+        }
+        [wood:0xc78556,stone:0x888698,iron:0xb2d1ec,gold:0xffbe17,diamond:0x27edeb].each { material, accent ->
+            for (def side : ['black','white']) for (def shape : ['single','double']) {
+                publish("${side}_${material}_stone_${shape}_convex") { r,num ->
+                    boolean flat = shape=='single'
+                    int body = side=='black' ? 0x302c3b : 0xfffcec
+                    int shade = side=='black' ? 0x131422 : 0xaba6a0
+                    r(1,6,14,5,0x191725)
+                    r(2,4,12,flat?7:9,0x191725)
+                    r(4,3,8,flat?8:11,0x191725)
+                    r(2,6,12,4,shade)
+                    r(3,5,10,flat?5:7,shade)
+                    r(5,4,6,flat?6:9,shade)
+                    r(3,5,10,4,body)
+                    r(5,4,6,6,body)
+                    r(4,5,4,1,0xffffff)
+                    r(5,9,6,1,accent)
+                    r(0,0,5,5,0x29202b)
+                    r(1,1,3,3,accent)
+                    r(1,1,1,1,0xffffff)
+                }
+            }
+        }
+    }
+}
+

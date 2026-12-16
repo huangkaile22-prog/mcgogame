@@ -27,8 +27,12 @@ final class GoRecorderScreen extends AbstractContainerScreen<GoRecorderMenu> {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         write.active = menu.canWrite();
         graphics.fill(leftPos, topPos, leftPos + 176, topPos + 176, 0xffdfcaa5);
+        int accent = menu.replayable() ? 0xff226862 : 0xff96522f;
+        graphics.fill(leftPos, topPos, leftPos + 176, topPos + 3, accent);
+        graphics.fill(leftPos + 5, topPos + 39, leftPos + 171, topPos + 75, 0xffceb082);
         for (var slot : menu.slots) {
             int x = leftPos + slot.x, y = topPos + slot.y;
+            graphics.fill(x - 1, y - 1, x + 17, y + 17, slot.index == 0 ? accent : 0xff876b4c);
             graphics.fill(x, y, x + 16, y + 16, 0xffb09670);
         }
         graphics.text(font, Component.translatable(menu.replayable()

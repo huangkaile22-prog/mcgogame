@@ -99,8 +99,9 @@ public final class GoBoardMakerMenu extends AbstractContainerMenu {
             ingredients.removeItem(MATERIAL, materialCost());
             ingredients.removeItem(INK, inkCost());
             ingredients.removeItem(WATER, 1);
-            player.getInventory().placeItemBackInInventory(new ItemStack(Items.BUCKET));
+            // With one free slot, keep the finished board and drop the empty bucket.
             player.getInventory().placeItemBackInInventory(output);
+            player.getInventory().placeItemBackInInventory(new ItemStack(Items.BUCKET));
             access.execute((world, pos) -> GoFurniture.sound(world, pos, SoundEvents.UI_STONECUTTER_TAKE_RESULT));
         } else return false;
         broadcastChanges();

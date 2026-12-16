@@ -54,6 +54,10 @@ final class GoRobotScreen extends Screen {
         int x = width / 2, y = height / 2;
         graphics.fill(x - 122, y - 59, x + 122, y + 51, 0xff426169);
         graphics.fill(x - 120, y - 57, x + 120, y + 49, 0xff101c22);
+        if (menu.status() == GoRobotControl.Menu.IDLE) {
+            int selected = x - 108 + difficulty * 73;
+            graphics.fill(selected, y + 9, selected + 70, y + 11, 0xff83dabb);
+        }
         graphics.centeredText(font, title, x, y - 45, 0xffbce7e9);
         graphics.centeredText(font, text(menu.status() == GoRobotControl.Menu.IDLE ? "robot_choose"
             : menu.status() == GoRobotControl.Menu.PLAYER ? "robot_in_progress" : "robot_reserved"),

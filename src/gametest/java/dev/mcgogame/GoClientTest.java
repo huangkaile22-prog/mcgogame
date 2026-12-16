@@ -114,6 +114,9 @@ public final class GoClientTest implements FabricClientGameTest {
                     && client.screen.getTitle().getString().equals("Go Scoring Station"));
                 if (count == 0) {
                     context.takeScreenshot("go-desktop-scoring");
+                    context.waitFor(client -> client.screen != null && client.screen.children().stream()
+                        .anyMatch(widget -> widget instanceof net.minecraft.client.gui.components.Button button
+                            && button.active && button.getMessage().getString().equals("Announce Result")), 600);
                     context.clickScreenButton("Announce Result");
                     context.waitFor(client -> settlement.get() != null);
                     context.takeScreenshot("go-katago-scoring");

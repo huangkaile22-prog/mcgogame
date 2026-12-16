@@ -62,7 +62,7 @@ public final class GoWorldgenClientTest implements FabricClientGameTest {
             ChunkPos chunk = ChunkPos.containing(found.getFirst());
             var start = level.getChunk(chunk.x(), chunk.z()).getStartForStructure(structure.value());
             if (start == null || !start.isValid()) throw new AssertionError("Located hall has no valid start");
-            var box = start.getBoundingBox();
+            var box = start.getPieces().getFirst().getBoundingBox();
             var min = ChunkPos.containing(new BlockPos(box.minX(), box.minY(), box.minZ()));
             var max = ChunkPos.containing(new BlockPos(box.maxX(), box.maxY(), box.maxZ()));
             for (int cz = min.z(); cz <= max.z(); cz++) for (int cx = min.x(); cx <= max.x(); cx++) level.getChunk(cx, cz);
@@ -78,10 +78,13 @@ public final class GoWorldgenClientTest implements FabricClientGameTest {
                 if (level.getBlockEntity(pos) instanceof GoBowl bowl && bowl.size() == 88) filledBowls++;
                 if (level.getBlockEntity(pos) instanceof GoSpiritBoard) spiritBoards++;
                 var block = level.getBlockState(pos);
+                if (block.is(McGo.CUSHION) && block.hasBlockEntity())
+                    throw new AssertionError("Seat advertises nonexistent block entity at " + pos);
                 if (block.is(Blocks.BLUE_GLAZED_TERRACOTTA)) throw new AssertionError("Unprocessed spirit board marker");
                 if (block.is(Blocks.DARK_OAK_DOOR) && block.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER) {
                     if (!level.getBlockState(pos.above()).is(Blocks.DARK_OAK_DOOR))
                         throw new AssertionError("Generated door is missing its upper half at " + pos);
+                    if (level.isEmptyBlock(pos.above(2))) throw new AssertionError("Missing door lintel at " + pos);
                     doors++;
                 }
             }
@@ -89,6 +92,16 @@ public final class GoWorldgenClientTest implements FabricClientGameTest {
                 throw new AssertionError("Generated furnishings missing: " + boards + " boards and " + filledBowls + " bowls");
             if (spiritBoards > 1) throw new AssertionError("A hall generated more than one spirit board");
             if (doors != (large ? 6 : 4)) throw new AssertionError("Generated hall has " + doors + " door leaves");
+            // Check all four wall runs regardless of template rotation.
+            for (int x = box.minX() + 2; x <= box.maxX() - 2; x++) {
+                for (int z = box.minZ() + 2; z <= box.maxZ() - 2; z++) {
+                    if (x != box.minX() + 2 && x != box.maxX() - 2 && z != box.minZ() + 2 && z != box.maxZ() - 2) continue;
+                    for (int y = 1; y <= 6; y++) {
+                        var wall = new BlockPos(x, station.get().getY() + y - 1, z);
+                        if (level.isEmptyBlock(wall)) throw new AssertionError("Gap in hall wall at " + wall);
+                    }
+                }
+            }
             var pos = station.get();
             for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
                 if (level.isEmptyBlock(pos.offset(x, 5, z))) throw new AssertionError("Open ceiling above hall station");

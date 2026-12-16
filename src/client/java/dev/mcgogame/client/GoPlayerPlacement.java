@@ -93,16 +93,16 @@ public final class GoPlayerPlacement {
         Vec3 target = transform(inverse, origin.subtract(camera.position()));
         double depth = -target.z;
         if (depth < .08) return false;
-        double reach = ease((target.length() - .55) / 2.6);
-        double handDepth = Math.clamp(depth, .34, .44 + reach * .36);
-        target = target.scale(handDepth / depth);
-        target = new Vec3(Math.clamp(target.x, -.42, .42), Math.clamp(target.y, -.40, .24), -handDepth);
-        Vec3 lift = transform(inverse, normal(board.face()).scale(.14));
-        Vec3 grip = GoGeometry.placementGrip(rest, target, lift, age, GoBoard.RELEASE_TICK, GoBoard.ANIMATION_TICKS);
-        GoGeometry.renderHand(pose, queue, right, grip, (float) ease((age - GoBoard.RELEASE_TICK) / 2));
+        Vec3 contact = GoGeometry.contactGrip(target);
+        float scale = GoGeometry.contactScale(target, contact, board.stoneScale());
+        Vec3 lift = transform(inverse, normal(board.face()).scale(.085));
+        Vec3 grip = GoGeometry.placementGrip(rest, contact, lift, age, GoBoard.RELEASE_TICK, GoBoard.ANIMATION_TICKS);
+        float held = Mth.lerp((float) ease(age / GoBoard.RELEASE_TICK), GoGeometry.HELD_STONE_SCALE, scale);
+        GoGeometry.renderHand(pose, queue, right, grip, (float) ease((age - GoBoard.RELEASE_TICK) / 2),
+            move.action().stone(), held);
         if (age < GoBoard.RELEASE_TICK) {
             GoGeometry.drawHeldStone(pose, queue, player, new ItemStack(McGo.stoneItem(move.action().stone())),
-                grip, GoGeometry.HELD_STONE_SCALE, light);
+                grip, held, light);
         }
         return true;
     }
@@ -162,8 +162,10 @@ public final class GoPlayerPlacement {
         Vec3 grip = GoGeometry.placementGrip(rest, target, normal.scale(.14), placingAge,
             GoBoard.RELEASE_TICK, GoBoard.ANIMATION_TICKS);
         boolean carrying = placingAge < GoBoard.RELEASE_TICK;
-        var hand = new GoBoardRenderer.Hand(shoulder, grip, state.skin.body().texturePath(), action.stone(),
-            carrying ? .14f : .9f, right);
+        Vec3 reach = grip.subtract(shoulder);
+        Vec3 wristTarget = reach.length() > .93 ? shoulder.add(reach.normalize().scale(.93)) : grip;
+        var hand = new GoBoardRenderer.Hand(shoulder, wristTarget, state.skin.body().texturePath(), action.stone(),
+            (float) ease((placingAge - GoBoard.RELEASE_TICK) / 2), right);
         ItemStackRenderState stone = null;
         if (carrying || action.pickup()) {
             stone = new ItemStackRenderState();

@@ -53,22 +53,36 @@ final class GoBoardMakerScreen extends AbstractContainerScreen<GoBoardMakerMenu>
         highlight(graphics, menu.design(), 49, 58, 55);
         highlight(graphics, menu.size(), 79, 46, 43);
         graphics.fill(leftPos + 8, topPos + 83, leftPos + WIDTH - 8, topPos + 120, 0xffd9bd90);
+        var output = menu.preview();
+        int[] required = {menu.materialCost(), menu.inkCost(), 1};
         for (var slot : menu.slots) {
             int x = leftPos + slot.x, y = topPos + slot.y;
-            graphics.fill(x - 1, y - 1, x + 17, y + 17, 0xff756754);
+            int border = 0xff756754;
+            if (slot.index < required.length) {
+                boolean enough = slot.getItem().getCount() >= required[slot.index] && (slot.index != 0 || !output.isEmpty());
+                border = enough ? 0xff19766a : 0xffa04532;
+                graphics.text(font, "×" + required[slot.index], x + 21, y + 4, border, false);
+            }
+            graphics.fill(x - 1, y - 1, x + 17, y + 17, border);
             graphics.fill(x, y, x + 16, y + 16, 0xffbca682);
         }
         for (int i = 0; i < INPUTS.length; i++) {
             Component text = label(INPUTS[i]);
             graphics.text(font, text, leftPos + 50 + i * 74 - font.width(text) / 2, topPos + 88, INK, false);
         }
-        var output = menu.preview();
         if (!output.isEmpty()) {
             graphics.item(output, leftPos + 10, topPos + 126);
-            graphics.text(font, font.plainSubstrByWidth(output.getHoverName().getString(), 127),
+            graphics.text(font, font.plainSubstrByWidth(output.getHoverName().getString(), 121),
                 leftPos + 31, topPos + 123, INK, false);
             graphics.text(font, label("cost", menu.materialCost(), menu.inkCost()), leftPos + 31, topPos + 137, INK, false);
-        } else graphics.text(font, label(menu.design() == GoBoardMakerMenu.GOMOKU ? "needs_oak" : "needs_material"), leftPos + 10, topPos + 131, INK, false);
+        } else {
+            var hint = label(menu.design() == GoBoardMakerMenu.GOMOKU ? "needs_oak" : "needs_material");
+            int y = topPos + 124;
+            for (var line : font.split(hint, 145)) {
+                graphics.text(font, line, leftPos + 10, y, INK, false);
+                y += 11;
+            }
+        }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (!output.isEmpty() && mouseX >= leftPos + 9 && mouseX < leftPos + 27
             && mouseY >= topPos + 125 && mouseY < topPos + 143) {

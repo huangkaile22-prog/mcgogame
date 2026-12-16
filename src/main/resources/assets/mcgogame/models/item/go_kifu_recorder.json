@@ -1,14 +1,14 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "minecraft:block/stripped_dark_oak_log",
-    "body": "minecraft:block/stripped_dark_oak_log",
-    "pad": "minecraft:block/dark_oak_planks",
+    "particle": "minecraft:block/warped_planks",
+    "body": "minecraft:block/warped_planks",
+    "pad": "minecraft:block/stripped_warped_stem",
     "metal": "minecraft:block/stripped_bamboo_block",
     "bevel": "minecraft:block/polished_blackstone",
-    "screen": "minecraft:block/cyan_terracotta",
+    "screen": "minecraft:block/light_blue_concrete",
     "indicator": "minecraft:block/lime_concrete",
-    "paper": "minecraft:block/white_terracotta",
+    "paper": "minecraft:block/light_blue_terracotta",
     "ink": "minecraft:block/black_concrete"
   },
   "elements": [
