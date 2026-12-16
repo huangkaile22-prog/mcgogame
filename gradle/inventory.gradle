@@ -4,106 +4,154 @@ import java.awt.Color
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 
-// Only the GUI uses sprites. Keep the original item model for all other contexts.
+// Inventory-only geometry. Preserve original models for hands, frames and world renderers.
 def assets = file('src/main/resources/assets/mcgogame')
 tasks.named('processResources') {
     inputs.file('gradle/inventory.gradle')
     doLast {
         def out = new File(destinationDir, 'assets/mcgogame')
-        new File(out, 'textures/item/gui').mkdirs()
-        new File(out, 'models/item/gui').mkdirs()
-        def colors = [oak:0xd9a967, spruce:0x99643b, birch:0xeee1a4, jungle:0xbf8659,
-            acacia:0xe78045, dark_oak:0x754832, mangrove:0xa54640, cherry:0xffbac3,
-            pale_oak:0xe3dfd3, bamboo:0xdbc644, crimson:0xa34870, warped:0x3aab9b,
-            diamond:0x46ebed, gold:0xffcd32, iron:0xc4cfdb]
-        def digits = ['75557','26227','71747','71717','55711','74717','74757','71111','75757','75717']
-        def publish = { String id, Closure draw ->
-            def original = new JsonSlurper().parse(new File(assets, "items/${id}.json"))
-            def image = new BufferedImage(16,16,BufferedImage.TYPE_INT_ARGB)
-            def g = image.createGraphics()
-            def rect = { int x,int y,int w,int h,int rgb ->
-                g.color = new Color(rgb)
-                g.fillRect(x,y,w,h)
-            }
-            def number = { int x,int n,int bg ->
-                rect(x,0,n>9 ? 9 : 5,7,bg)
-                n.toString().each { ch ->
-                    def rows = digits[ch.toInteger()]
-                    for(int j=0;j<5;j++) for(int i=0;i<3;i++)
-                        if ((rows.substring(j,j+1).toInteger() & (4 >> i)) != 0) rect(x+i+1,j+1,1,1,0xfff6da)
-                    x += 4
-                }
-            }
-            draw(rect,number)
-            g.dispose()
-            ImageIO.write(image,'png',new File(out,"textures/item/gui/${id}.png"))
-            String path = "mcgogame:item/gui/${id}"
-            new File(out,"models/item/gui/${id}.json").text = JsonOutput.toJson(
-                [parent:'minecraft:item/generated', textures:[layer0:path]])
+        def textures = new File(out, 'textures/block/gui')
+        def models = new File(out, 'models/item/gui')
+        textures.mkdirs()
+        models.mkdirs()
+        def read = { path -> new JsonSlurper().parse(new File(assets, path + '.json')) }
+        def model = { id, data -> new File(models, id + '.json').text = JsonOutput.toJson(data) }
+        def publish = { String id, data ->
+            model(id, data)
+            def original = read("items/$id")
             original.model = [type:'minecraft:select',property:'minecraft:display_context',
-                cases:[[when:'gui',model:[type:'minecraft:model',model:path]]],fallback:original.model]
+                cases:[[when:'gui',model:[type:'minecraft:model',model:"mcgogame:item/gui/$id"]]],fallback:original.model]
             new File(out,"items/${id}.json").text = JsonOutput.toJson(original)
         }
-        colors.each { wood, base ->
-            [9,13,19].each { roads ->
-                def sizes = roads == 19 ? ['':1,big_:2,giant_:3,grand_:5,wall_:0] : ['':1,big_:2]
-                sizes.each { prefix, span ->
-                    publish(wood + (roads == 19 ? '_' : "_${roads}_") + prefix + 'go_board') { r, num ->
-                        r(0,2,16,13,0x31221d)
-                        r(1,3,14,11,new Color(base).darker().getRGB())
-                        r(1,2,14,10,base)
-                        r(1,2,14,1,new Color(base).brighter().getRGB())
-                        int step = roads == 9 ? 4 : roads == 13 ? 3 : 2
-                        int ink = ['dark_oak','mangrove','crimson'].contains(wood) ? 0xf2c083 : 0x674127
-                        for(int i=2;i<15;i+=step) r(i,3,1,8,ink)
-                        for(int i=3;i<11;i+=step) r(2,i,13,1,ink)
-                        num(0,roads,0x232734)
-                        if(span==0) {
-                            r(11,0,5,7,0x6a3651)
-                            r(12,1,3,4,0xffffff)
-                            r(13,2,1,2,0x6a3651)
-                        } else num(11,span,[0,0x485763,0x13615c,0x364fa1,0,0xa3312c][span])
-                    }
+        def cube = { from, to, tex ->
+            [from:from, to:to, faces:['up','down','north','south','east','west'].collectEntries {
+                [(it):[texture:'#' + tex]]
+            }]
+        }
+        def display = { pitch, yaw, scale, shift ->
+            [gui:[rotation:[pitch,yaw,0], translation:[0,shift,0], scale:[scale,scale,scale]]]
+        }
+        // Small inlaid labels on the vertical faces, never a screen-space overlay.
+        def digits = ['75557','26227','71747','71717','55711','74717','74757','71111','75757','75717','05250','75555']
+        def inlay = { String name, String value, int bg, int fg ->
+            def image = new BufferedImage(value.size()*4+1,7,BufferedImage.TYPE_INT_RGB)
+            def g = image.createGraphics()
+            g.color = new Color(bg)
+            g.fillRect(0,0,image.width,image.height)
+            g.color = new Color(fg)
+            value.eachWithIndex { ch, col ->
+                def rows = digits['0123456789xw'.indexOf(ch)]
+                for(int j=0;j<5;j++) for(int i=0;i<3;i++)
+                    if ((rows.substring(j,j+1).toInteger() & (4 >> i)) != 0) g.fillRect(4*col+i+1,j+1,1,1)
+            }
+            g.dispose()
+            def tile = new BufferedImage(64,64,BufferedImage.TYPE_INT_RGB)
+            def stamp = tile.createGraphics()
+            stamp.drawImage(image,0,0,64,64,null)
+            stamp.dispose()
+            ImageIO.write(tile,'png',new File(textures,name+'.png'))
+            "mcgogame:block/gui/$name"
+        }
+        def labeled = { part, texture ->
+            for (def side : ['north','south']) part.faces[side] = [texture:'#'+texture,uv:[0,0,16,16]]
+            part
+        }
+        def brass = 'minecraft:block/gold_block'
+        def lacquer = 'minecraft:block/polished_blackstone'
+        [9,13,19].each { roads ->
+            def code = roads == 19 ? '' : "_$roads"
+            def grid = read("models/block/go_board${code}_base").elements.drop(1)
+            grid.each { e ->
+                e.from[1] += 7
+                e.to[1] += 7
+            }
+            def sizes = roads == 19 ? ['':1,big_:2,giant_:3,grand_:5,wall_:0] : ['':1,big_:2]
+            sizes.each { prefix, span ->
+                def base = "board_${roads}_$span"
+                def badge = inlay(base, roads.toString() + (span ? 'x'+span : 'w'), 0x241c18, 0xffeaba)
+                def parts = [cube([0,5,0],[16,10,16],'wood'), cube([0.3,4.6,0.3],[15.7,5,15.7],'trim')]
+                parts.addAll(grid)
+                for (def x : [0,14]) for (def z : [0,14]) {
+                    parts << cube([x-0.05,5,z-0.05],[x+2.05,5.7,z+2.05],'brass')
+                    if (span > 1) parts << cube([x+0.1,3.2,z+0.1],[x+1.9,4.6,z+1.9],'wood')
+                }
+                if (!span) {
+                    for (def x : [0,15]) parts << cube([x,9.9,0],[x+1,10.6,16],'trim')
+                    for (def z : [0,15]) parts << cube([1,9.9,z],[15,10.6,z+1],'trim')
+                }
+                for (def z : [-0.2,15.99]) parts << labeled(cube([1,5,z],[15,9.95,z+0.21],'brass'),'badge')
+                model(base,[parent:'minecraft:block/block',display:display(span ? 29 : 69, 18, 0.77, 0),
+                    textures:[trim:lacquer,brass:brass,badge:badge],elements:parts])
+                assets.toPath().resolve('models/block').toFile().eachFileMatch(~/[a-z_]+_go_board.json/) { file ->
+                    def material = file.name - '_go_board.json'
+                    if (file.name ==~ /.*_(big|giant|grand|wall|spirit)_go_board.json/) return
+                    def tex = read("models/block/${material}_go_board").textures
+                    if (tex?.wood) publish("${material}${code}_${prefix}go_board",
+                        [parent:"mcgogame:item/gui/$base",textures:tex])
                 }
             }
         }
         for(int rank=1;rank<=9;rank++) {
-            publish("go_player_${rank}") { r,num ->
-                int coat = rank<4 ? 0x368575 : rank<8 ? 0x324783 : 0x982c3a
-                r(5,0,4,2,0x281f25)
-                r(2,2,10,12,0x281f25)
-                r(3,5,8,6,0xf0bb88)
-                r(4,7,1,2,0x331e1e)
-                r(9,7,1,2,0x331e1e)
-                r(2,3,10,2,rank==9 ? 0xde3323 : rank==8 ? 0x15151c : 0xfff7da)
-                r(1,12,12,4,coat)
-                r(4,11,6,2,0xffdfac)
-                r(6,13,2,2,0xffdfac)
-                num(11,rank,coat)
+            def id = "go_player_$rank"
+            def band = inlay(id,rank.toString(),rank==9 ? 0xb11c18 : rank==8 ? 0x110e19 : 0xfff6dd,
+                rank>=8 ? 0xffffff : 0x1a1613)
+            def robe = rank<4 ? 'cyan' : rank<8 ? 'blue' : 'red'
+            def parts = [cube([3,0,4],[13,1,12],'hair'),cube([4,1,5],[12,6,11],'robe'),
+                cube([4,6,5],[12,7,11],'gold'),cube([4,7,5],[12,9,11],'robe'),
+                cube([4.1,9,4.1],[11.9,14,11.9],'skin'),cube([4,14,4],[12,15,12],'hair'),
+                cube([6.5,15,6.5],[9.5,16.5,9.5],'hair'),
+                labeled(cube([3.8,11.8,3.8],[12.2,15,12.2],'cloth'),'rank')]
+            for (def x : [2,11]) parts << cube([x,4,4],[x+3,9,12],'robe')
+            for (def z : [3.85,11.75]) {
+                for (def x : [5.5,9.5]) parts << cube([x,10.5,z],[x+1,11.6,z+0.4],'hair')
+                parts << cube([6.8,9.6,z],[9.2,10,z+0.4],'lip')
+                parts << cube([7,7,z<8?4.8:10.8],[9,9,z<8?5.2:11.2],'collar')
             }
+            for (def x : [3.8,11.3]) parts << cube([x,8.6,4],[x+0.9,12,12],'hair')
+            publish(id,[parent:'minecraft:block/block',display:display(9,18,0.9,0),elements:parts,
+                textures:[particle:lacquer,hair:'minecraft:block/black_concrete',skin:'minecraft:block/white_terracotta',
+                    gold:brass,robe:"minecraft:block/${robe}_wool",rank:band,lip:'minecraft:block/brown_terracotta',
+                    collar:'minecraft:block/birch_planks',cloth:"minecraft:block/${rank==9?'red':rank==8?'black':'white'}_wool"]])
         }
-        [wood:0xc78556,stone:0x888698,iron:0xb2d1ec,gold:0xffbe17,diamond:0x27edeb].each { material, accent ->
-            for (def side : ['black','white']) for (def shape : ['single','double']) {
-                publish("${side}_${material}_stone_${shape}_convex") { r,num ->
-                    boolean flat = shape=='single'
-                    int body = side=='black' ? 0x302c3b : 0xfffcec
-                    int shade = side=='black' ? 0x131422 : 0xaba6a0
-                    r(1,6,14,5,0x191725)
-                    r(2,4,12,flat?7:9,0x191725)
-                    r(4,3,8,flat?8:11,0x191725)
-                    r(2,6,12,4,shade)
-                    r(3,5,10,flat?5:7,shade)
-                    r(5,4,6,flat?6:9,shade)
-                    r(3,5,10,4,body)
-                    r(5,4,6,6,body)
-                    r(4,5,4,1,0xffffff)
-                    r(5,9,6,1,accent)
-                    r(0,0,5,5,0x29202b)
-                    r(1,1,3,3,accent)
-                    r(1,1,1,1,0xffffff)
+        // One continuous polish across the crown. The side faces retain their material UVs.
+        def polish = { String name, int color, String material ->
+            def tile = new BufferedImage(64,64,BufferedImage.TYPE_INT_RGB)
+            def rng = new Random(31)
+            for(int y=0;y<64;y++) for(int x=0;x<64;x++) {
+                double u = (x-31.5d)/31, v = (y-31.5d)/31
+                double radius = Math.min(1d,u*u+v*v)
+                double grain = (rng.nextDouble() - 0.5d)*0.065d
+                if (material=='wood') grain += 0.065d*Math.sin(35*u + 3*Math.sin(3*v+u))
+                if (material=='stone') grain += 0.035d*Math.sin(9*u+Math.cos(7*v))
+                double light = 1.07d - radius*0.32d + grain
+                double reflection = Math.exp(-10d*Math.pow(u+0.44d,2d) - 30d*Math.pow(v+0.2d,2d))
+                if (material=='iron' || material=='gold') reflection += 0.34d*Math.exp(-24d*Math.pow(u+v-0.7d,2d))
+                double shine = reflection * (material=='wood' ? 46 : 129)
+                int rgb = 0
+                for(int shift=0;shift<=16;shift+=8) {
+                    int channel = (int)Math.clamp(((color >> shift) & 255)*light + shine,0d,255d)
+                    rgb |= channel << shift
                 }
+                tile.setRGB(x,y,rgb)
+            }
+            ImageIO.write(tile,'png',new File(textures,name+'.png'))
+            "mcgogame:block/gui/$name"
+        }
+        def stoneColors = [wood:[0x58372b,0xe4c88c],stone:[0x282732,0xe0dcd2],
+            iron:[0x383c47,0xd2d8e2],gold:[0x543624,0xffc329],diamond:[0x10363e,0x89eee6]]
+        // Use the complete curved meshes and real material UVs, lowering the view for a clear profile.
+        for (def shape : ['single','double']) {
+            def base = "go_stone_${shape}_convex_base"
+            def mesh = read("models/item/$base")
+            mesh.elements.each { if (it.faces.up) it.faces.up.texture = '#polish' }
+            mesh.display = display(shape=='single'?21:16,31,0.94,shape=='single'?4.5:2.2)
+            model(base,mesh)
+            for (def material : ['wood','stone','iron','gold','diamond']) for (def side : ['black','white']) {
+                def id = "${side}_${material}_stone_${shape}_convex"
+                def tex = read("models/item/$id").textures
+                tex.polish = polish(id,stoneColors[material][side=='black'?0:1],material)
+                publish(id,[parent:"mcgogame:item/gui/$base",textures:tex])
             }
         }
     }
 }
-

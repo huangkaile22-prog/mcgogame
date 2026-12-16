@@ -1,10 +1,10 @@
 # Minecraft 围棋 · 项目代码与逻辑手册
 
-这份手册对应源码 `0.6.0`。交接时先读 [AGENTS.md](../AGENTS.md)，玩法与合成见 [README.md](../README.md)。行为细节以对应源文件为准。
+这份手册对应源码 `0.6.1`。交接时先读 [AGENTS.md](../AGENTS.md)，玩法与合成见 [README.md](../README.md)。行为细节以对应源文件为准。
 
-## 0.6.0 维护要点
+## 0.6.1 维护要点
 
-- [inventory.gradle](../gradle/inventory.gradle) 在 processResources 阶段从源物品定义构建 164 个 GUI 图标。display_context 只替换 gui，其他上下文仍使用原模型。改材质列表或注册 ID 后重跑构建，检查 JAR 中的 assets/mcgogame/textures/item/gui。
+- [inventory.gradle](../gradle/inventory.gradle) 在 processResources 阶段生成 135 款棋盘、9 名棋手和 20 款棋子的立体物品栏模型。display_context 仅在 gui 下切换模型，手持、掉落和展示框沿用原定义。检查 JAR 中的 assets/mcgogame/models/item/gui，铭牌与头带贴图位于 textures/block/gui。
 - GoGeometry.contactGrip 和 contactScale 统一第一人称取放距离和透视缩放，halfHeight 对应单双凸模型高度的一半。第三人称 GoPlayerPlacement.extract 限制臂展，远处由棋子独立走完轨迹。
 - GoFurniture.Stored 负责棋盘与棋盒的方块实体，蒲团和数子器只用 GoFurniture。四个围棋馆模板的外墙距边界两格，GoWorldgenClientTest 按实际结构片段检查六层外墙与门楣。
 - GoReadingScreen 将同一 Evaluation 传给 GoGrid 和统计栏。终局读取 territory.ownerAt，未收官按 analysis.biasAt 绘制。GoKifuScreen 的进度条点击复用 seek。
@@ -230,7 +230,7 @@ $env:GRADLE_USER_HOME = (Resolve-Path .toolchain/gradle-cache).Path
 | [`src/gametest/resources/fabric.mod.json`](../src/gametest/resources/fabric.mod.json) | 测试模组入口列表 |
 
 - `build` 含服务端 GameTest，并在 `build/libs` 输出对应版本 JAR。`runClientGameTest` 会打开游戏窗口、运行脚本并保存截图。服务端日志位于 `build/run/gameTest/logs/`，客户端日志和截图分别在 `build/run/clientGameTest/logs/` 与 `build/run/clientGameTest/screenshots/`。
-- 当前构建文件为 `build/libs/mcgogame-0.6.0.jar`。
+- 当前构建文件为 `build/libs/mcgogame-0.6.1.jar`。
 - 本机提供 `.toolchain/shader-test.init.gradle` 和 `.toolchain/shader-test/` 作为可选的 Iris/光影环境。日常规则验证可先用默认客户端。
 - 看不到棋子、菱形或人物动作时，依次检查服务端提交、方块实体/负载或实体追踪、客户端数据接收、渲染坐标、渲染层和可见时段。多格棋盘可先核对锚点与朝向。
 - 棋魂或困难 AI 提示无结果时，核对服务器的引擎与权重是否同处一个配置目录、系统架构、可执行权限、KataGo 日志及当前落点是否合法。棋魂在分析期间盘面变化时需要重新请教。
