@@ -48,11 +48,13 @@ final class GoBowlRenderer implements BlockEntityRenderer<GoBowl, GoBowlRenderer
     public void extractRenderState(GoBowl bowl, State state, float partialTick, Vec3 camera,
                                    ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderState.extractBase(bowl, state, overlay);
-        state.size = Math.min(bowl.size(), DISPLAY_LIMIT);
-        state.surface = GoBowl.surface(bowl.size());
+        byte waiting = GoPlayerPlacement.waitingInBowl(bowl, partialTick);
+        int count = bowl.size() + (waiting == 0 ? 0 : 1);
+        state.size = Math.min(count, DISPLAY_LIMIT);
+        state.surface = GoBowl.surface(count);
         boolean[] resolved = new boolean[GoGame.PALETTE_SIZE];
         for (int i = 0; i < state.size; i++) {
-            byte stone = bowl.stoneAt(bowl.size() - 1 - i);
+            byte stone = i == 0 && waiting != 0 ? waiting : bowl.stoneAt(count - 1 - i);
             state.stones[i] = stone;
             if (!resolved[stone]) {
                 resolver.updateForTopItem(state.models[stone], new ItemStack(McGo.stoneItem(stone)),

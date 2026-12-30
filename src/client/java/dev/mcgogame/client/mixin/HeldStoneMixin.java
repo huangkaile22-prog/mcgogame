@@ -52,10 +52,7 @@ abstract class HeldStoneMixin {
     private void mcgogame$replaceStoneHand(AbstractClientPlayer player, float partialTick, float pitch,
                                           InteractionHand hand, float swing, ItemStack stack, float equipped,
                                           PoseStack pose, SubmitNodeCollector queue, int light, CallbackInfo callback) {
-        if (hand == InteractionHand.MAIN_HAND
-            && dev.mcgogame.client.GoGeometry.pickup(pose, queue, player, partialTick, light)) {
-            callback.cancel();
-        } else if (dev.mcgogame.client.GoPlayerPlacement.renderFirstPerson(pose, queue, player, hand, partialTick, light)) {
+        if (dev.mcgogame.client.GoPlayerPlacement.renderFirstPerson(pose, queue, player, hand, partialTick, light)) {
             callback.cancel();
         } else if (McGo.stone(stack) != 0) {
             boolean right = (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT)

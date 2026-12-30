@@ -1,11 +1,11 @@
 # Minecraft 围棋 · 项目代码与逻辑手册
 
-这份手册对应源码 `0.6.1`。交接时先读 [AGENTS.md](../AGENTS.md)，玩法与合成见 [README.md](../README.md)。行为细节以对应源文件为准。
+这份手册对应源码 `6.2`。交接时先读 [AGENTS.md](../AGENTS.md)，玩法与合成见 [README.md](../README.md)。行为细节以对应源文件为准。
 
-## 0.6.1 维护要点
+## 6.2 维护要点
 
 - [inventory.gradle](../gradle/inventory.gradle) 在 processResources 阶段生成 135 款棋盘、9 名棋手和 20 款棋子的立体物品栏模型。display_context 仅在 gui 下切换模型，手持、掉落和展示框沿用原定义。检查 JAR 中的 assets/mcgogame/models/item/gui，铭牌与头带贴图位于 textures/block/gui。
-- GoGeometry.contactGrip 和 contactScale 统一第一人称取放距离和透视缩放，halfHeight 对应单双凸模型高度的一半。第三人称 GoPlayerPlacement.extract 限制臂展，远处由棋子独立走完轨迹。
+- [GoHandMotion](../src/client/java/dev/mcgogame/client/GoHandMotion.java) 控制取放轨迹、透视缩放和交接时刻，`half` 对应单双凸模型高度的一半。[GoHandMesh](../src/client/java/dev/mcgogame/client/GoHandMesh.java) 按指节截面构建手掌、五指和腕部。第三人称 GoPlayerPlacement.extract 限制臂展，远处由棋子独立走完轨迹。
 - GoFurniture.Stored 负责棋盘与棋盒的方块实体，蒲团和数子器只用 GoFurniture。四个围棋馆模板的外墙距边界两格，GoWorldgenClientTest 按实际结构片段检查六层外墙与门楣。
 - GoReadingScreen 将同一 Evaluation 传给 GoGrid 和统计栏。终局读取 territory.ownerAt，未收官按 analysis.biasAt 绘制。GoKifuScreen 的进度条点击复用 seek。
 
@@ -156,10 +156,11 @@
 | --- | --- |
 | 棋盘、最后一步和死棋 | [`GoBoardRenderer`](../src/client/java/dev/mcgogame/client/GoBoardRenderer.java) 读取客户端盘面，沿 `GoStoneBoard` 的棋格间距缩放 3D 棋子。围棋盘同时绘制最后一手金标和棋魂提示 |
 | 准星提示 | [`GoCursor`](../src/client/java/dev/mcgogame/client/GoCursor.java) 通过 HUD 元素投影目标交叉点，读取预判和同步的禁劫位 |
-| 玩家第一人称 | `GoPlayerPlacement` 接收服务端确认的落子，并通过 `HeldStoneMixin` 复用取子时的手持棋子渲染。第一人称动画按落点距离调节伸手深度，肩部固定在镜头边缘，棋子与手指保持固定尺寸。手指长度固定，张合由关节角度驱动，第一人称手臂在镜头坐标中直接构建网格，使用独立的手部配色和固定光照值。释放刻交给盘面渲染。`HeldStoneMixin` 和 `GoGeometry` 绘制持子与取子，`GoPickup` 为取子发送目标和材质 |
-| 玩家第三人称和旁观 | 围棋和五子棋在成功落子或取子后，由 `GoStonePlacement` 向操作者及实体追踪者发动作。`GoPlayerPlacement` 按玩家缓存动作约 15 刻，`GoAvatarPose` 与 `AvatarStateMixin` 共同承载姿态。`AvatarRendererMixin`、`PlayerModelMixin`、`LivingEntityRendererMixin` 隐去正在动画的原版手或手持物并提交自定义手。棋子约在第 8 刻显示于盘面 |
-| 棋手与机器人 | `GoElderRenderer` 读实体同步数据并绘制手和头顶对局信息。对局时头部保持朝向棋盘，成功落子时同步一次点头。棋手和玩家落子共用取子动作的反向轨迹。`GoRobotRenderer` 读方块实体更新里的机械臂目标，同步放子 |
-| 形状共用 | [`GoGeometry`](../src/client/java/dev/mcgogame/client/GoGeometry.java) 包含手臂、棋子夹持、取子、菱形和世界形状。`GoGrid` 为棋盘界面和观战屏提供网格绘制 |
+| 玩家第一人称 | `HeldStoneMixin` 调用 `GoPlayerPlacement.renderFirstPerson`。棋盘取放走 `GoStonePlacement`，棋盒取子使用 `GoPickup`。两者共享 `GoHandMotion.phase`，15 刻内完成。落子时食指侧移、中指轻压，第 8 刻交给棋盘绘制。取子时反向播放，第 7 刻交给手绘制。肩部固定在镜头边缘，近远点只改变伸手深度、掌腕姿态和棋子透视。手部用独立配色与固定光照，避免光影下发黑 |
+| 玩家第三人称和旁观 | 围棋和五子棋落子或取子后向操作者和实体追踪者同步动作。`GoPlayerPlacement` 按玩家维护进度。`GoAvatarPose`、`AvatarStateMixin`、`AvatarRendererMixin`、`PlayerModelMixin`、`LivingEntityRendererMixin` 处理姿态和原版手持物的显隐。自定义手使用皮肤手部采样和世界光照，手腕沿实际肘部方向衔接前臂 |
+| 盘面交接与提子 | `GoBoardRenderer` 先按动作还原尚未拿起的子、隐藏尚未放下的子，再用 [GoCaptureMotion](../src/client/java/dev/mcgogame/client/GoCaptureMotion.java) 按棋盘缓存上一帧。仅在提子数增量与消失的对方棋子吻合时，落子后用 5 刻上浮收起。初次加载、清盘与手动取子不补播。动画不改服务端盘面、背包、掉落或存档。`GoHandMotionTest` 检查双手镜像、正反轨迹、交接和提子时序 |
+| 棋手与机器人 | `GoElderRenderer` 读实体同步数据并绘制手和头顶对局信息。对局时头部朝向棋盘，成功落子时同步一次点头。棋手的手腕轨迹由 `GoGeometry.placementGrip` 计算，玩家的手腕轨迹由 `GoHandMotion` 计算。`GoRobotRenderer` 读方块实体更新里的机械臂目标，同步放子 |
+| 形状共用 | [`GoGeometry`](../src/client/java/dev/mcgogame/client/GoGeometry.java) 绘制第三人称手臂、棋手持子手势、菱形和世界形状。`GoHandMesh` 绘制玩家手掌、手指、腕部及第一人称衣袖。`GoGrid` 为棋盘界面和观战屏提供网格绘制 |
 | 菜单与查看 | `GoReadingScreen` 数子、`GoKifuScreen` 回放、`GoRecorderScreen` 写入、`GoRobotScreen` 机器人、`GoElderScreen` 棋手交互 |
 
 挂壁棋盘、地板棋盘和多格棋盘的坐标都要经过同一套 `GoBoard` 变换。调整世界渲染层时，棋盘提示、显示屏和实体动作分别验证。有光影时可额外使用本地光影测试环境。
@@ -176,7 +177,7 @@
 | 服务端 → 客户端 | `robot_menu`、`elder_dialogue` | 告知当前 AI 对局面板及会话编号 |
 | 客户端 → 服务端 | `robot_control`、`elder_choice` | 提交 AI 菜单操作。服务端重新查对象、距离、适用会话与玩家权限 |
 | 客户端 → 服务端 | `announce_score`、`take_bowl` | 请求台式数子器重算或广播、潜行批量取子。服务端自己查当前位置和盘面或库存 |
-| 服务端 → 客户端 | `pickup`、`stone_placement`、`spirit_hint` | 取子第一人称动画、玩家落子与取子的同步动作、只有召唤者收到的棋魂推荐点 |
+| 服务端 → 客户端 | `pickup`、`stone_placement`、`spirit_hint` | `pickup` 发给取子者，客户端仅用它播放本人从棋盒取子的第一、第三人称动作。棋盘取放由 `stone_placement` 同步给本人和旁观者，同一交叉点的新动作会替换旧动作。`spirit_hint` 只发给棋魂召唤者 |
 
 补充的常规同步路径包括 `GoBoard`、`GoBowl`、`GoRobot`、`GoDisplay` 的 BlockEntity update tag、方块状态（轮下铃、猜先灯、附魂棋盘亮灯）以及棋手和棋魂的实体追踪。记录器纸槽走原版容器同步。
 
@@ -224,13 +225,14 @@ $env:GRADLE_USER_HOME = (Resolve-Path .toolchain/gradle-cache).Path
 
 | 测试入口 | 覆盖 |
 | --- | --- |
+| [`GoHandMotionTest`](../src/gametest/java/dev/mcgogame/client/GoHandMotionTest.java) | 由 GoClientTest 启动，检查左右手镜像、取放轨迹、棋子在手指与棋盘之间的交接时刻，以及提子动画与实际盘面的分离 |
 | [`GoGameTests`](../src/gametest/java/dev/mcgogame/GoGameTests.java) | 禁劫与保存加载、自杀与提多块、贴目与势力、棋盒与背包溢出、最后一手、多格棋盘锚点和掉落、棋谱拼图、AI 打吃判断 |
 | [`GoClientTest`](../src/gametest/java/dev/mcgogame/GoClientTest.java) | 入座、取子、落子、数子、清盘、棋谱与地图等实际点击。还覆盖巨型与挂壁棋盘、观战屏、棋手、阿尔法狗、轮下铃、头巾、对弈指挥器、猜先、远程玩家落子、棋魂跟随和真实 KataGo 提示 |
 | [`GoWorldgenClientTest`](../src/gametest/java/dev/mcgogame/GoWorldgenClientTest.java) | 普通和超平坦世界定位远处棋馆、门和封檐、蒲团入座对局、棋手同步动画与配对、村庄棋手 |
 | [`src/gametest/resources/fabric.mod.json`](../src/gametest/resources/fabric.mod.json) | 测试模组入口列表 |
 
 - `build` 含服务端 GameTest，并在 `build/libs` 输出对应版本 JAR。`runClientGameTest` 会打开游戏窗口、运行脚本并保存截图。服务端日志位于 `build/run/gameTest/logs/`，客户端日志和截图分别在 `build/run/clientGameTest/logs/` 与 `build/run/clientGameTest/screenshots/`。
-- 当前构建文件为 `build/libs/mcgogame-0.6.1.jar`。
+- 当前构建文件为 `build/libs/mcgogame-6.2.jar`。
 - 本机提供 `.toolchain/shader-test.init.gradle` 和 `.toolchain/shader-test/` 作为可选的 Iris/光影环境。日常规则验证可先用默认客户端。
 - 看不到棋子、菱形或人物动作时，依次检查服务端提交、方块实体/负载或实体追踪、客户端数据接收、渲染坐标、渲染层和可见时段。多格棋盘可先核对锚点与朝向。
 - 棋魂或困难 AI 提示无结果时，核对服务器的引擎与权重是否同处一个配置目录、系统架构、可执行权限、KataGo 日志及当前落点是否合法。棋魂在分析期间盘面变化时需要重新请教。

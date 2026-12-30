@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 public final class GoClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
+        dev.mcgogame.client.GoHandMotionTest.check();
         AtomicReference<String> settlement = new AtomicReference<>();
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (message.getString().startsWith("Unfinished board. Settled by position estimate:")) {
@@ -687,6 +688,19 @@ public final class GoClientTest implements FabricClientGameTest {
         context.waitTicks(3);
         context.takeScreenshot("go-observer-placement");
         context.waitFor(client -> GoFurniture.boardAt(client.level, pos).game().at(180) == GoGame.BLACK);
+        // Take and replace the same stone while the guest's arm is still moving.
+        use(context, pos, GoBoard.HEIGHT);
+        context.waitFor(client -> GoFurniture.boardAt(client.level, pos).game().at(180) == 0
+            && McGo.stone(client.player.getMainHandItem()) == GoGame.BLACK);
+        use(context, pos, GoBoard.HEIGHT);
+        context.waitFor(client -> dev.mcgogame.client.GoPlayerPlacement.placing(client.player, InteractionHand.MAIN_HAND));
+        context.runOnClient(client -> {
+            var remote = client.level.getEntity(guest.get().getId());
+            var state = client.getEntityRenderDispatcher().extractEntity(remote, 0);
+            if (state instanceof GoAvatarPose pose && pose.mcgogame$placement() != null) {
+                throw new AssertionError("Replacing a stone reactivated the previous player's arm");
+            }
+        });
         use(context, draw, .4);
         context.waitFor(client -> client.level.getBlockState(draw).getValue(GoNigiriBlock.WAITING));
         use(context, draw, .4);
@@ -906,6 +920,7 @@ public final class GoClientTest implements FabricClientGameTest {
         byte white = McGo.stone(new ItemStack(dual));
         BlockPos nine = gomoku.west(2);
         BlockPos thirteen = gomoku.east(2);
+        Vec3 stand = Vec3.atLowerCornerOf(gomoku).add(.5, 0, -2.5);
         world.getServer().runOnServer(server -> {
             var player = server.getPlayerList().getPlayers().getFirst();
             var level = player.level();
@@ -926,12 +941,15 @@ public final class GoClientTest implements FabricClientGameTest {
                 board.sync();
             }
             level.setBlockAndUpdate(gomoku, McGo.GOMOKU_BOARD.defaultBlockState());
-            player.teleportTo(gomoku.getX() + .5, gomoku.getY(), gomoku.getZ() - 2.5);
+            player.teleportTo(stand.x, stand.y, stand.z);
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(single));
         });
-        context.waitFor(client -> client.level.getBlockEntity(gomoku) instanceof GoGomoku
+        // The nearby chunks and inventory can arrive before the teleport is acknowledged.
+        context.waitFor(client -> client.player.position().distanceToSqr(stand) < .25
+            && client.level.getBlockEntity(gomoku) instanceof GoGomoku
             && GoFurniture.boardAt(client.level, nine) != null && GoFurniture.boardAt(client.level, thirteen) != null
             && client.player.getMainHandItem().is(single));
+        context.waitTicks(2);
         context.runOnClient(client -> {
             client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
             client.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,

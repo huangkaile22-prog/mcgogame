@@ -35,7 +35,7 @@ public final class GoClient implements ClientModInitializer {
             context.client().setScreen(new GoRobotScreen(menu)));
         ClientPlayNetworking.registerGlobalReceiver(GoElderDialogue.TYPE, (dialogue, context) ->
             context.client().setScreen(new GoElderScreen(dialogue)));
-        ClientPlayNetworking.registerGlobalReceiver(GoPickup.TYPE, (pickup, context) -> GoGeometry.startPickup(pickup));
+        ClientPlayNetworking.registerGlobalReceiver(GoPickup.TYPE, (pickup, context) -> GoPlayerPlacement.startPickup(context.client(), pickup));
         ClientPlayNetworking.registerGlobalReceiver(GoStonePlacement.TYPE,
             (action, context) -> GoPlayerPlacement.start(context.client(), action));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(GoPlayerPlacement::tick);
